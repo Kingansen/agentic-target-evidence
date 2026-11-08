@@ -1,0 +1,840 @@
+name: agentic-target-evidence
+services:
+  agents-knowledge:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: agents-knowledge
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    networks:
+      gene-net: null
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/services
+        target: /certs/services
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/ca
+        target: /certs/ca
+        read_only: true
+        bind:
+          create_host_path: true
+  agents-reasoning:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: agents-reasoning
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    networks:
+      gene-net: null
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/services
+        target: /certs/services
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/ca
+        target: /certs/ca
+        read_only: true
+        bind:
+          create_host_path: true
+  chat:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: chat
+    depends_on:
+      mcp-gateway:
+        condition: service_healthy
+        required: true
+      ollama:
+        condition: service_started
+        required: true
+      ollama-pull:
+        condition: service_completed_successfully
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      CHAT_HOST: 0.0.0.0
+      CHAT_PORT: "7860"
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      MCP_GATEWAY_URL: http://mcp-gateway:8765/mcp
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:7860/
+      timeout: 5s
+      interval: 30s
+      retries: 5
+      start_period: 15s
+    networks:
+      gene-net: null
+    ports:
+      - mode: ingress
+        target: 7860
+        published: "7860"
+        protocol: tcp
+  clickhouse:
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_USER: clickhouse
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - clickhouse-client --user clickhouse --password clickhouse --query 'SELECT 1'
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: clickhouse/clickhouse-server:24-alpine
+    networks:
+      gene-net: null
+    restart: unless-stopped
+    volumes:
+      - type: volume
+        source: clickhouse-data
+        target: /var/lib/clickhouse
+        volume: {}
+  data-acquisition:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: mcp-servers
+    depends_on:
+      ollama:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    networks:
+      gene-net: null
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/services
+        target: /certs/services
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/ca
+        target: /certs/ca
+        read_only: true
+        bind:
+          create_host_path: true
+  langfuse-web:
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+        required: true
+      minio-setup:
+        condition: service_completed_successfully
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    environment:
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:clickhouse@clickhouse:9000
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/langfuse
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: "true"
+      LANGFUSE_INIT_ORG_ID: gtv-org
+      LANGFUSE_INIT_ORG_NAME: Gene Target Validation
+      LANGFUSE_INIT_PROJECT_ID: gtv-project
+      LANGFUSE_INIT_PROJECT_NAME: Gene Target Validation
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_INIT_USER_EMAIL: admin@gtv.local
+      LANGFUSE_INIT_USER_NAME: Admin
+      LANGFUSE_INIT_USER_PASSWORD: admingtv1
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minioadmin
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse-events
+      LANGFUSE_S3_EVENT_UPLOAD_ENABLED: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: minioadmin
+      NEXTAUTH_SECRET: changeme-in-production
+      NEXTAUTH_URL: http://localhost:3000
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SALT: changeme-in-production
+      TELEMETRY_ENABLED: "false"
+    image: langfuse/langfuse:3
+    networks:
+      gene-net: null
+    ports:
+      - mode: ingress
+        target: 3000
+        published: "3000"
+        protocol: tcp
+    restart: unless-stopped
+  langfuse-worker:
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+        required: true
+      minio-setup:
+        condition: service_completed_successfully
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    environment:
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:clickhouse@clickhouse:9000
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/langfuse
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_INGESTION_CLICKHOUSE_WRITE_INTERVAL_MS: "1"
+      LANGFUSE_INGESTION_QUEUE_DELAY_MS: "1"
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minioadmin
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse-events
+      LANGFUSE_S3_EVENT_UPLOAD_ENABLED: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: minioadmin
+      NEXTAUTH_SECRET: changeme-in-production
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SALT: changeme-in-production
+    image: langfuse/langfuse-worker:3
+    networks:
+      gene-net: null
+    restart: unless-stopped
+  mcp-gateway:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: mcp-gateway
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -s -o /dev/null http://localhost:8765/mcp || exit 1
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    networks:
+      gene-net: null
+  minio:
+    command:
+      - server
+      - /data
+      - --console-address
+      - :9001
+    environment:
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: minioadmin
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:9000/minio/health/live
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: minio/minio:latest
+    networks:
+      gene-net: null
+    volumes:
+      - type: volume
+        source: minio-data
+        target: /data
+        volume: {}
+  minio-setup:
+    depends_on:
+      minio:
+        condition: service_healthy
+        required: true
+    entrypoint:
+      - /bin/sh
+      - -c
+      - ' mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/langfuse-events && echo ''MinIO bucket ready'' '
+    image: minio/mc:latest
+    networks:
+      gene-net: null
+    restart: on-failure
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities:
+                - gpu
+              driver: nvidia
+              count: 1
+    healthcheck:
+      test:
+        - CMD
+        - ollama
+        - list
+      timeout: 5s
+      interval: 5s
+      retries: 12
+      start_period: 10s
+    image: ollama/ollama:latest
+    networks:
+      gene-net: null
+    volumes:
+      - type: volume
+        source: ollama-models
+        target: /root/.ollama
+        volume: {}
+  ollama-pull:
+    depends_on:
+      ollama:
+        condition: service_healthy
+        required: true
+    entrypoint:
+      - /bin/sh
+      - -c
+      - ' ollama pull qwen3.5:9b-q4_K_M && ollama pull nomic-embed-text:latest && echo ''Ollama models ready'' '
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    image: ollama/ollama:latest
+    networks:
+      gene-net: null
+    restart: on-failure
+  otel-collector:
+    command:
+      - --config=/etc/otel-collector.yaml
+    depends_on:
+      langfuse-web:
+        condition: service_started
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5433/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: ./results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    image: otel/opentelemetry-collector-contrib:latest
+    networks:
+      gene-net: null
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/config/otel-collector.yaml
+        target: /etc/otel-collector.yaml
+        read_only: true
+        bind:
+          create_host_path: true
+  planner:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: planner
+    depends_on:
+      mcp-gateway:
+        condition: service_healthy
+        required: true
+      ollama-pull:
+        condition: service_completed_successfully
+        required: true
+      otel-collector:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      MCP_GATEWAY_URL: http://mcp-gateway:8765/mcp
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: /app/results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    networks:
+      gene-net: null
+    ports:
+      - mode: ingress
+        target: 8000
+        published: "8000"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/results/data
+        target: /app/results/data
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/results/report
+        target: /app/results/report
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/planner
+        target: /certs/planner
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/services
+        target: /certs/services
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/ca
+        target: /certs/ca
+        read_only: true
+        bind:
+          create_host_path: true
+  postgres:
+    environment:
+      POSTGRES_DB: gene_target_validation
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: pgvector/pgvector:pg16
+    networks:
+      gene-net: null
+    ports:
+      - mode: ingress
+        target: 5432
+        published: "5433"
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql/data
+        volume: {}
+  redis:
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: redis:7-alpine
+    networks:
+      gene-net: null
+    restart: unless-stopped
+    volumes:
+      - type: volume
+        source: redis-data
+        target: /data
+        volume: {}
+  report:
+    build:
+      context: /Users/Kingansen/Documents/GitHub/agentic-target-evidence
+      dockerfile: Dockerfile
+      target: report-agent
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      AGENT_CERT_PATH: /certs/services/service.crt
+      AGENT_KEY_PATH: /certs/services/service.key
+      ANTHROPIC_API_KEY: sk-ant-
+      AWS_ACCESS_KEY_ID: ""
+      AWS_REGION: us-east-1
+      AWS_SECRET_ACCESS_KEY: ""
+      AZURE_OPENAI_API_KEY: ""
+      AZURE_OPENAI_DEPLOYMENT: ""
+      AZURE_OPENAI_ENDPOINT: ""
+      BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+      CA_CERT_PATH: /certs/ca/ca.crt
+      CHAT_AUTH: ""
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/gene_target_validation
+      DB_ECHO: "false"
+      GBD_DATA_PATH: ""
+      GBD_ENABLED: "false"
+      GOOGLE_API_KEY: ""
+      ICITE_ENABLED: "true"
+      LANGFUSE_ADMIN_EMAIL: admin@gtv.local
+      LANGFUSE_ADMIN_PASSWORD: admingtv1
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_NEXTAUTH_SECRET: changeme-in-production
+      LANGFUSE_PUBLIC_KEY: pk-lf-00000000-0000-0000-0000-000000000000
+      LANGFUSE_SALT: changeme-in-production
+      LANGFUSE_SECRET_KEY: sk-lf-00000000-0000-0000-0000-000000000000
+      MCP_GATEWAY_TOKEN: ""
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: qwen3.5:9b-q4_K_M
+      OLLAMA_EMBED_MODEL: nomic-embed-text:latest
+      OMIM_API_KEY: ""
+      OMIM_ENABLED: "false"
+      OPENAI_API_KEY: sk-
+      OPENALEX_API_KEY: ""
+      OPENALEX_ENABLED: "true"
+      OPENALEX_MAILTO: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: gene-target-validation
+      RESULTS_DIR: /app/results
+      SCIMAGO_SJR_ENABLED: "false"
+      TTD_ENABLED: "false"
+      USPTO_API_KEY: ""
+    networks:
+      gene-net: null
+    volumes:
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/results/data
+        target: /app/results/data
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/results/report
+        target: /app/results/report
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/services
+        target: /certs/services
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/Kingansen/Documents/GitHub/agentic-target-evidence/certs/ca
+        target: /certs/ca
+        read_only: true
+        bind:
+          create_host_path: true
+networks:
+  gene-net:
+    name: agentic-target-evidence_gene-net
+    driver: bridge
+volumes:
+  clickhouse-data:
+    name: agentic-target-evidence_clickhouse-data
+  minio-data:
+    name: agentic-target-evidence_minio-data
+  ollama-models:
+    name: agentic-target-evidence_ollama-models
+  postgres-data:
+    name: agentic-target-evidence_postgres-data
+  redis-data:
+    name: agentic-target-evidence_redis-data
