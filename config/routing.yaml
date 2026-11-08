@@ -7,7 +7,7 @@
 #   hybrid     — screening/extraction local; reasoning agents → cloud
 #   custom     — fully free-form; fill in agent_models.custom as needed
 
-policy: all_local         # hybrid | all_local | custom
+policy: custom         # hybrid | all_local | custom
 
 default_provider: bedrock
 
@@ -59,10 +59,25 @@ agent_models:
     report:               "anthropic/claude-sonnet-4-6"
 
   custom:
-    # Fill in freely — any provider/model combination
+    # Planner + control
+    planner:              "openai/gpt-4.1"
+    # Screening + extraction (cheap tasks)
     screening:            "ollama/qwen2.5:14b"
+    knowledge_extraction: "ollama/qwen2.5:14b"
+    claim_extraction:     "ollama/qwen2.5:14b"
+    # Interpretation lenses
     genetics_lens:        "openai/gpt-4.1"
-    # biology_lens:        "google/gemini-2.5-pro"
+    biology_lens:         "openai/gpt-4.1"
+    safety_lens:          "openai/gpt-4.1"
+    clinical_lens:        "openai/gpt-4.1"
+    commercial_lens:      "openai/gpt-4.1"
+    regulatory_lens:      "openai/gpt-4.1"
+    source_quality:       "ollama/qwen2.5:14b"
+    # Post-lens reasoning
+    experiment:           "openai/gpt-4.1"
+    critic:               "openai/gpt-4.1"
+    critic_verdict_qa:    "openai/gpt-4.1"
+    report:               "openai/gpt-4.1"
 
 rules:
   # Fallback rules used when an agent is not listed in agent_models[policy].
