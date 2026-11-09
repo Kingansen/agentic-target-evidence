@@ -63,8 +63,8 @@ agent_models:
     planner:              "openai/gpt-4.1"
     # Screening + extraction (cheap tasks)
     screening:            "ollama/qwen2.5:14b"
-    knowledge_extraction: "ollama/qwen2.5:14b"
-    claim_extraction:     "ollama/qwen2.5:14b"
+    knowledge_extraction: "openai/gpt-4.1"
+    claim_extraction:     "openai/gpt-4.1"
     # Interpretation lenses
     genetics_lens:        "openai/gpt-4.1"
     biology_lens:         "openai/gpt-4.1"
