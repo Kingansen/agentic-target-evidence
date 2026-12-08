@@ -43,8 +43,10 @@ def _shipped_policy(policy: str) -> RoutingPolicy:
     return dataclasses.replace(loaded, policy=policy)
 
 
-def test_shipped_default_policy_is_all_local() -> None:
-    assert _load(Path("config/routing.yaml")).policy == "all_local"
+def test_shipped_default_policy_matches_the_file() -> None:
+    """The file ships ``custom`` (Gemini under agent_models.custom). all_local and
+    hybrid are still exercised by switching that one line (_shipped_policy)."""
+    assert _load(Path("config/routing.yaml")).policy == "custom"
 
 
 def test_all_local_registers_only_ollama_even_with_cloud_keys(
