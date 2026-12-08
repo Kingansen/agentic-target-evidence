@@ -24,19 +24,39 @@ ClaimOutcome = Literal["benefit", "harm", "adverse", "none"]
 # retrieval (core.evidence_text.target_relation); lenses accept only the relations their
 # question is about (agents/interpretation/_lens_base.LENS_TARGET_RELATIONS).
 TargetRelation = Literal["acts_on_target", "indication", "other"]
+# What the record is evidence of for the run gene. A PARP inhibitor in a BRCA-mutant
+# cancer is ``drugged_target`` for PARP1 and ``predictive_biomarker`` /
+# ``synthetic_lethal_context`` for BRCA1 — not BRCA1 target precedent.
+# ``indication_precedent`` is a drug approved in the disease by another mechanism.
+# Stamped deterministically (services/evidence/evidence_role.py). None leaves the
+# historical type/topic routing unchanged.
+EvidenceRole = Literal[
+    "causal_gene",
+    "drugged_target",
+    "predictive_biomarker",
+    "synthetic_lethal_context",
+    "indication_precedent",
+    "unrelated",
+]
 
 
 class Direction(StrEnum):
     """Therapeutic hypothesis direction — part of the run entity
     ``(gene, disease, direction)`` and stamped on every claim.
 
-    ``unspecified`` is the default so rows that predate direction still load.
+    ``restore`` is the direction a loss-of-function causal gene needs (put the
+    activity back). ``drug_precedent.requested_effect`` already mapped it to
+    ``increase``; the enum did not, so a restore hypothesis could not be stored.
+    ``unspecified`` remains so rows that predate direction still load. A new run
+    does not silently keep it: the review pause proposes a real direction
+    (services/evidence/hypothesis.py).
     """
 
     INHIBIT = "inhibit"
     ACTIVATE = "activate"
     DEGRADE = "degrade"
     MODULATE = "modulate"
+    RESTORE = "restore"
     UNSPECIFIED = "unspecified"
 
 
@@ -137,6 +157,10 @@ class CoreClaim(BaseModel):
     # A drug record's relation to the target (labels, FAERS) and the claims built from
     # it; None for records that are not about a drug.
     target_relation: TargetRelation | None = None
+    # Causal gene vs the protein a drug binds vs a biomarker vs synthetic-lethal
+    # context. None on rows that predate the field, and on records the classifier
+    # cannot place; lenses then keep the historical routing.
+    evidence_role: EvidenceRole | None = None
     population: str | None = None
     evidence_type: EvidenceType
     claim_text: str = ""  # atomic claim statement; "" for document-level rows

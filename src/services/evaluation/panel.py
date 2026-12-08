@@ -25,6 +25,24 @@ from pydantic import BaseModel
 FIXTURE = Path("tests/fixtures/panel_expectations.yaml")
 
 
+def run_key(
+    gene: str,
+    disease: str,
+    direction: str,
+    hypothesis_type: str = "",
+    context_gene: str = "",
+) -> tuple[str, str, str, str, str]:
+    """Identity of a panel run. Hypothesis type and context gene keep the four
+    BRCA1/PARP hypotheses from colliding on gene + disease + direction."""
+    return (
+        gene.upper(),
+        disease.lower(),
+        (direction or "").lower(),
+        (hypothesis_type or "").lower(),
+        (context_gene or "").upper(),
+    )
+
+
 class Expectation(BaseModel):
     gene: str
     disease: str
@@ -32,16 +50,22 @@ class Expectation(BaseModel):
     expected: str
     bands: list[str]
     lenses: dict[str, list[str]] = {}
+    hypothesis_type: str = ""
+    context_gene: str = ""
 
     @property
-    def key(self) -> tuple[str, str, str]:
-        return (self.gene.upper(), self.disease.lower(), self.direction.lower())
+    def key(self) -> tuple[str, str, str, str, str]:
+        return run_key(
+            self.gene, self.disease, self.direction, self.hypothesis_type, self.context_gene
+        )
 
 
 class Observed(BaseModel):
     gene: str
     disease: str
     direction: str
+    hypothesis_type: str = ""
+    context_gene: str = ""
     band: str = ""
     score: int | None = None
     lenses: dict[str, str] = {}  # lens → overall verdict
@@ -162,7 +186,10 @@ def score_run(expectation: Expectation, observed: Observed | None) -> RunScore:
 
 
 def score_panel(expectations: list[Expectation], observed: list[Observed]) -> list[RunScore]:
-    by_key = {(o.gene.upper(), o.disease.lower(), o.direction.lower()): o for o in observed}
+    by_key = {
+        run_key(o.gene, o.disease, o.direction, o.hypothesis_type, o.context_gene): o
+        for o in observed
+    }
     return [score_run(e, by_key.get(e.key)) for e in expectations]
 
 

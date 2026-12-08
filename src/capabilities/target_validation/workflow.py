@@ -1215,6 +1215,8 @@ def _review_stage_facts(state: PipelineState) -> dict[str, Any]:
                 }
             ),
             "missing_inputs": _missing_inputs(state, lv.lens),
+            # An unparsed lens is a gap even if a later rule rewrote the label.
+            "parse_ok": lv.model_parse_ok,
         }
         for lv in state.get("lens_verdicts", [])
     }
@@ -3212,23 +3214,60 @@ def build_graph(
         return {"source_quality": quality_map, "messages": [result]}
 
     async def hitl_gate_node(state: PipelineState) -> dict[str, Any]:
+        from services.evidence.hypothesis import (
+            propose_hypothesis,
+            resolve_hypothesis,
+            texts_from_state,
+        )
+
         kept = _keep_evidence(state)
+        # Always a filled proposal. A run that arrived as ``unspecified`` is not
+        # left that way, and the reviewer is never handed a blank direction field.
+        proposal = propose_hypothesis(
+            gene=str(state.get("target_gene") or ""),
+            disease=str(state.get("disease") or ""),
+            direction=state.get("direction"),
+            modality=state.get("modality"),
+            hypothesis_type=state.get("hypothesis_type"),
+            context_gene=state.get("context_gene"),
+            context_state=state.get("context_state"),
+            texts=texts_from_state(state),
+        )
         if not state.get("hitl_approved", False):
             logger.info(
-                "[node] hitl_gate: pausing — %d keep-evidence items awaiting human review",
+                "[node] hitl_gate: pausing — %d keep-evidence items; proposed %s / %s / %s",
                 len(kept),
+                proposal["direction"],
+                proposal["modality"],
+                proposal["hypothesis_type"],
             )
             interrupt(
                 {
                     "screened_evidence_count": len(_dedup_screened(state)),
-                    "awaiting": "human review of screened evidence",
+                    "awaiting": "confirm the proposed direction, modality, and hypothesis type",
+                    "proposal": proposal,
                 }
             )
-        logger.info(
-            "[node] hitl_gate: approved — %d evidence items proceeding to reasoning", len(kept)
+        resolved = resolve_hypothesis(
+            state.get("direction"),
+            proposal,
+            state.get("hypothesis_confirmation"),
         )
-        # No state modification needed; overrides are applied by downstream nodes
-        return {}
+        logger.info(
+            "[node] hitl_gate: approved — %d evidence items, direction=%s hypothesis=%s",
+            len(kept),
+            resolved["direction"],
+            resolved["hypothesis_type"],
+        )
+        return {
+            "direction": resolved["direction"],
+            "modality": resolved["modality"],
+            "hypothesis_type": resolved["hypothesis_type"],
+            "context_gene": resolved["context_gene"],
+            "context_state": resolved["context_state"],
+            "hypothesis_proposal": proposal,
+            "hypothesis_confirmed": True,
+        }
 
     # ── Reasoning nodes — lens architecture ──────────────────────────────────
 
@@ -3767,6 +3806,8 @@ def build_graph(
             for lv in state.get("lens_verdicts", [])
         ]
         liabilities = await _candidate_liabilities(state, floor_signals_exp)
+        from services.evidence.evidence_role import no_drugged_target_precedent
+
         msg = _task_msg(
             state,
             "experiment",
@@ -3782,6 +3823,11 @@ def build_graph(
                 "direction_reading": (
                     await _direction_reading(state, floor_signals_exp)
                 ).model_dump(mode="json"),
+                "hypothesis_type": state.get("hypothesis_type") or "",
+                "context_gene": state.get("context_gene") or "",
+                "no_target_precedent": no_drugged_target_precedent(
+                    list(state.get("extracted_claims") or [])
+                ),
             },
             payload=_keep_evidence(state),
         )

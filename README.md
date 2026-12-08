@@ -56,6 +56,17 @@ Don't want a full run? Ask one-off questions against the same connectors (e.g. *
 TRPC6's DepMap dependency score?"*) via the bundled chat UI or Claude Desktop/Code — see
 [docs/mcp_tutorial.md](docs/mcp_tutorial.md).
 
+### Model routing
+
+[config/routing.yaml](config/routing.yaml) ships `policy: all_local`. A keyless clone runs
+every agent call on local Ollama (`qwen3.5:9b-q4_K_M`). No cloud API key is required.
+
+Cloud reasoning is a local override. The Gemini map is already filled in under
+`agent_models.custom` (Gemini 3 Flash for reasoning, local Ollama for source quality)
+and copied in [config/routing.custom.example.yaml](config/routing.custom.example.yaml).
+To use it, set `policy: custom` in `config/routing.yaml` and put `GOOGLE_API_KEY` in
+`.env`. Do not commit the key.
+
 ### Pre-built images
 
 `make up` builds all service images locally. Every tagged release also publishes the

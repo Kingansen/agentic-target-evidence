@@ -785,6 +785,51 @@ def test_render_report_reports_a_failed_investigation():
     assert "could not be used" in content
 
 
+def test_a_failed_investigation_does_not_say_no_issue_detected():
+    from datetime import datetime
+
+    content = render_report(
+        target_gene="BRCA1",
+        disease="breast cancer",
+        lens_verdicts=_LENS_VERDICTS,
+        agreement_map=_AGREEMENT_MAP,
+        experiment_results=_EXPERIMENT_RESULTS,
+        critiques=[],
+        review_gaps=[
+            {"stage": "literature", "missing_aspects": ["No RCT data."], "completeness_score": 60},
+            {"stage": "genetics", "missing_aspects": [], "completeness_score": 100},
+        ],
+        evidence_summary=[],
+        generated_at=datetime(2026, 6, 11, tzinfo=UTC),
+        investigation_error="ConnectError: investigator gateway unavailable",
+    )
+    assert "No issue detected" not in content
+    assert "Checked without issue: Genetics" in content
+    assert "run degraded" in content
+
+
+def test_quality_headline_counts_kept_records_not_the_quality_map():
+    from datetime import datetime
+
+    content = render_report(
+        target_gene="BRCA1",
+        disease="breast cancer",
+        lens_verdicts=_LENS_VERDICTS,
+        agreement_map=_AGREEMENT_MAP,
+        experiment_results=_EXPERIMENT_RESULTS,
+        critiques=[{"evidence_id": f"e{i}", "sjr_score": 0.5} for i in range(10)],
+        review_gaps=_REVIEW_GAPS,
+        evidence_summary=[
+            {"evidence_id": "e0", "verdict": "keep"},
+            {"evidence_id": "e1", "verdict": "keep"},
+            {"evidence_id": "e2", "verdict": "drop"},
+        ],
+        generated_at=datetime(2026, 6, 11, tzinfo=UTC),
+    )
+    assert "Quality assessments made on 2 kept evidence records used in this run." in content
+    assert "Quality assessments made on 10" not in content
+
+
 def test_headline_leads_with_the_decision_not_a_lens_vote() -> None:
     """Three supporting lenses printed "Overall consensus: Support" above a DEPRIORITISE
     score for a target whose phase 3 programmes had failed."""

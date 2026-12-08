@@ -99,14 +99,28 @@ def test_liability_penalty_is_capped():
     assert s.liability_penalty == load_scoring_config().liability_penalty_cap
 
 
-def test_mendelian_floor_applies_only_without_safety_opposition_or_open_severe_liability():
+def test_mendelian_bonus_applies_only_when_direction_supports_and_safety_allows():
+    """No floor at 70. A small bonus, and only when the direction reading supports."""
     weak = _v(genetics=("support", 0.6))
-    assert compute_suitability(weak, mendelian_grade=True).score == 70
-    assert compute_suitability(weak, mendelian_grade=False).score < 70
-    blocked = compute_suitability(weak, mendelian_grade=True, liabilities=[_SEVERE])
+    plain = compute_suitability(weak, mendelian_grade=True)
+    assert plain.score == compute_suitability(weak, mendelian_grade=False).score
+    assert not plain.mendelian_floor_applied
+    assert plain.score < 70
+    supported = compute_suitability(weak, mendelian_grade=True, direction_verdict="supports")
+    bonus = load_scoring_config().mendelian_direction_bonus
+    assert supported.mendelian_floor_applied
+    assert supported.score == int(round(plain.evidence_score + bonus))
+    assert supported.score > plain.score
+    blocked = compute_suitability(
+        weak, mendelian_grade=True, direction_verdict="supports", liabilities=[_SEVERE]
+    )
     assert not blocked.mendelian_floor_applied and blocked.score < 70
     exposed = compute_suitability(
-        weak, mendelian_grade=True, liabilities=[_SEVERE], human_exposure=True
+        weak,
+        mendelian_grade=True,
+        direction_verdict="supports",
+        liabilities=[_SEVERE],
+        human_exposure=True,
     )
     assert exposed.mendelian_floor_applied
 
@@ -121,10 +135,11 @@ def test_config_overrides_weights_and_bands(tmp_path: Path):
     cfg.write_text(
         "lens_weights: {genetics: 1.0, biology: 0, clinical: 0, safety: 0, regulatory: 0, "
         "commercial: 0}\nbands:\n  - {min: 90, label: GO}\n  - {min: 0, label: NO-GO}\n"
+        "mendelian_direction_bonus: 8\n"
         "mendelian_causality_score_floor: 65\n"
     )
     loaded = load_scoring_config(cfg)
-    assert loaded.mendelian_floor == 65
+    assert loaded.mendelian_direction_bonus == 8
     s = compute_suitability(_v(genetics=("support", 0.9)), config=loaded)
     assert s.score == 95 and s.band == "GO"
 
@@ -133,7 +148,7 @@ def test_repo_config_loads():
     cfg = load_scoring_config(Path("config/scoring.yaml"))
     assert isinstance(cfg, ScoringConfig)
     assert abs(sum(cfg.lens_weights.values()) - 1.0) < 1e-9
-    assert cfg.mendelian_floor == 70
+    assert cfg.mendelian_direction_bonus == 5
 
 
 @pytest.mark.parametrize("verdict", ["support", "oppose"])
@@ -213,12 +228,15 @@ def test_more_records_of_an_accepted_risk_never_lower_the_score(n):
     assert more.score == base.score
 
 
-def test_a_resolved_high_liability_does_not_block_the_mendelian_floor():
+def test_a_resolved_high_liability_does_not_block_the_mendelian_bonus():
     weak = _v(genetics=("support", 0.2))
-    blocked = compute_suitability(weak, mendelian_grade=True, liabilities=[_SEVERE])
+    blocked = compute_suitability(
+        weak, mendelian_grade=True, direction_verdict="supports", liabilities=[_SEVERE]
+    )
     settled = compute_suitability(
         weak,
         mendelian_grade=True,
+        direction_verdict="supports",
         liabilities=[_SEVERE],
         liability_statuses=["resolved_by_human_data"],
     )

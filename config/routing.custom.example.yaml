@@ -1,0 +1,36 @@
+# Local override for cloud reasoning. Not the shipped default.
+#
+# config/routing.yaml ships policy: all_local so a keyless clone runs on local Ollama.
+# To use Gemini instead, in config/routing.yaml:
+#   1. set `policy: custom` (the agent_models.custom block there already matches this file)
+#   2. set GOOGLE_API_KEY in .env
+# Do not commit a real API key. The placeholder below is an environment-variable reference.
+
+policy: custom
+
+agent_models:
+  custom:
+    planner:              "google/gemini-3-flash-preview"
+    screening:            "google/gemini-3-flash-preview"
+    knowledge_extraction: "google/gemini-3-flash-preview"
+    claim_extraction:     "google/gemini-3-flash-preview"
+    genetics_lens:        "google/gemini-3-flash-preview"
+    biology_lens:         "google/gemini-3-flash-preview"
+    safety_lens:          "google/gemini-3-flash-preview"
+    clinical_lens:        "google/gemini-3-flash-preview"
+    commercial_lens:      "google/gemini-3-flash-preview"
+    regulatory_lens:      "google/gemini-3-flash-preview"
+    source_quality:       "ollama/qwen3.5:9b-q4_K_M"
+    experiment:           "google/gemini-3-flash-preview"
+    critic:               "google/gemini-3-flash-preview"
+    critic_verdict_qa:    "google/gemini-3-flash-preview"
+    report:               "google/gemini-3-flash-preview"
+
+providers:
+  google:
+    api_key: "${GOOGLE_API_KEY}"
+    model: "gemini-3-flash-preview"
+  ollama:
+    model: "qwen3.5:9b-q4_K_M"
+    embed_model: "nomic-embed-text:latest"
+    base_url: "${OLLAMA_BASE_URL}"

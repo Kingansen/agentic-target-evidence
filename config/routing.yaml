@@ -6,8 +6,14 @@
 #   all_local  — every agent call → ollama (single-machine / maximum-privacy)
 #   hybrid     — screening/extraction local; reasoning agents → cloud
 #   custom     — fully free-form; fill in agent_models.custom as needed
+#
+# Shipped default is all_local: a keyless clone runs on local Ollama.
+# Cloud reasoning is a local override, not the default. To use the Gemini map
+# already filled in under agent_models.custom, change the next line to
+# `policy: custom` and set GOOGLE_API_KEY in .env (never commit the key).
+# The same map is copied in config/routing.custom.example.yaml.
 
-policy: custom         # hybrid | all_local | custom
+policy: all_local      # hybrid | all_local | custom
 
 default_provider: bedrock
 
@@ -58,6 +64,8 @@ agent_models:
     critic_verdict_qa:    "anthropic/claude-opus-4-8"
     report:               "anthropic/claude-sonnet-4-6"
 
+  # Local override, not the shipped default. Active only when policy is custom.
+  # Copy is config/routing.custom.example.yaml. Requires GOOGLE_API_KEY in .env.
   custom:
     # Planner + control
     planner:              "google/gemini-3-flash-preview"

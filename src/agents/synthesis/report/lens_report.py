@@ -9,7 +9,7 @@ source evidence** the lens reasoned over — every kept PMID / NCT / patent /
 gene record is listed with a clickable link, and each axis cites the numbered
 sources behind it (resolved through ``CoreClaim.source_evidence_id``).
 
-Output path: results/report/{gene}/{disease_id}/{direction}/lenses/{lens_name}.md
+Output path: results/report/{gene}/{disease_id}/{direction}/{run_id}/lenses/{lens_name}.md
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ from agents.synthesis.report.provenance import (
     run_info_md,
     version_line,
 )
-from core.persistence.artifact_store import _safe_id
+from core.persistence.artifact_store import unique_report_dir
 from mcp_servers.opentargets.tools import unique_drug_counts
 from schemas.evidence import CoreClaim, Evidence, EvidenceType
 from schemas.verdicts import LensVerdict
@@ -100,10 +100,13 @@ def write_lens_report(
     """
     try:
         lens_dir = (
-            _REPORT_ROOT
-            / verdict.target_gene
-            / _safe_id(disease_id)
-            / verdict.direction.value
+            unique_report_dir(
+                _REPORT_ROOT,
+                verdict.target_gene,
+                disease_id,
+                verdict.direction.value,
+                str(verdict.run_id),
+            )
             / "lenses"
         )
         lens_dir.mkdir(parents=True, exist_ok=True)

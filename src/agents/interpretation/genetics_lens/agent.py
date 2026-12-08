@@ -38,10 +38,33 @@ from services.evidence.drug_precedent import requested_effect
 _MENDELIAN_FLOOR_CONFIDENCE = 0.60
 
 
+def _model_parsed(result: AgentMessage) -> bool:
+    """False when the lens reply did not parse. Rules must leave that verdict."""
+    if not isinstance(result.payload, dict):
+        return False
+    verdicts = result.payload.get("lens_verdicts") or []
+    if not verdicts:
+        return False
+    return LensVerdict.model_validate(verdicts[0]).model_parse_ok
+
+
+def _direction_supports_hypothesis(spec: dict[str, Any]) -> bool:
+    """Human-genetics direction reading agrees with the requested direction.
+
+    Causality (the gene matters) is not a direction. The causality axis is
+    clamped only when the reading supports the hypothesis under test.
+    """
+    raw = spec.get("direction_reading")
+    if not raw:
+        return False
+    reading = DirectionReading.model_validate(raw)
+    return reading.restricted_to(HUMAN_GENETICS).verdict == "supports"
+
+
 def _apply_mendelian_floor(result: AgentMessage) -> AgentMessage:
-    """Post-LLM reconciliation: clamp the causality axis to favourable with floor
-    confidence when Mendelian-grade causality is already established. Every
-    activation is logged via a ValidationFlag for Langfuse/HITL audit.
+    """Clamp the causality axis when Mendelian causality is established AND the
+    direction reading supports the hypothesis. Not a score floor, and not applied
+    to an unparsed reply (the caller checks ``_model_parsed``).
 
     The companion text check — GWAS/coloc absence cited as a causality negative —
     is the ``mendelian_floor`` guard family, run with the other guards by
@@ -426,7 +449,11 @@ class GeneticsLensAgent(BaseAgent):
             ),
         )
 
-        if mendelian_grade:
+        # An unparsed reply stays insufficient evidence. The Mendelian clamp, the
+        # causality rule and the direction override must not rewrite it into support.
+        if not _model_parsed(result):
+            return result
+        if mendelian_grade and _direction_supports_hypothesis(spec):
             result = _apply_mendelian_floor(result)
         # Curated record or replicated human genetics (genetics_lens/causality.py).
         result = map_lens_verdict(

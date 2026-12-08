@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from core.evidence_text import mentions_term
 from core.exceptions import MCPToolError
+from core.pilot import patent_max
 from mcp_servers.uspto.abstract_pdf import fetch_abstract_pdf
 from schemas.evidence import DataClass
 
@@ -35,7 +36,7 @@ _ODP_SEARCH_URL = f"{_ODP_BASE}/patent/applications/search"
 _ODP_DOCS_URL = f"{_ODP_BASE}/patent/applications/{{app_num}}/documents"
 
 _PAGE_SIZE = 100
-_MAX_RESULTS = 100
+_MAX_RESULTS = patent_max()
 _RETRY_429_DELAY = 5.0  # seconds — wait at least this long after a 429 before retrying
 
 # Sustained-rate budget per endpoint (requests/second). ODP's documented rate

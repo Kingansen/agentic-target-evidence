@@ -81,6 +81,10 @@ async def _observed(rows: list[dict[str, str]]) -> list[Observed]:
                     gene=row["gene"],
                     disease=row["disease"],
                     direction=row["direction"],
+                    hypothesis_type=str(
+                        row.get("hypothesis_type") or state.get("hypothesis_type") or ""
+                    ),
+                    context_gene=str(row.get("context_gene") or state.get("context_gene") or ""),
                     band=str(first.get("band") or ""),
                     score=first.get("score"),
                     lenses={str(lv.get("lens")): str(lv.get("overall_verdict")) for lv in verdicts},

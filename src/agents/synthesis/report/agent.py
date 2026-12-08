@@ -52,7 +52,7 @@ from agents.synthesis.report.provenance import (
 )
 from core.degradations import render_degradations
 from core.exceptions import describe_exception
-from core.persistence.artifact_store import _safe_direction, _safe_id, export_summary_csv
+from core.persistence.artifact_store import export_summary_csv, unique_report_dir
 from core.persistence.db import get_session
 from core.persistence.models import Report
 from core.persistence.repos.evidence import EvidenceRepository
@@ -277,8 +277,13 @@ def _executive_summary(
     conf = (agreement_map or {}).get("consensus_confidence", 0.0)
     label = _VERDICT_LABEL.get(consensus, consensus)
     emoji = _VERDICT_EMOJI.get(consensus, "❓")
-    scores = [r.get("score", 0) for r in experiment_results]
-    avg_score = int(sum(scores) / len(scores)) if scores else 0
+    not_scored = [r for r in experiment_results if r.get("band") == "NOT_SCORED" or r.get("stub")]
+    numeric_scores: list[float] = []
+    for result in experiment_results:
+        score = result.get("score")
+        if isinstance(score, (int, float)):
+            numeric_scores.append(float(score))
+    avg_score = int(sum(numeric_scores) / len(numeric_scores)) if numeric_scores else 0
     band = next((f" ({r['band']})" for r in experiment_results if r.get("band")), "")
 
     lens_summary_lines = []
@@ -308,7 +313,13 @@ def _executive_summary(
     )
 
     tally = _lens_tally(lens_verdicts)
-    if band:
+    if not_scored and len(not_scored) == len(experiment_results):
+        headline = (
+            "❓ **Recommendation: NOT SCORED** — posed as a predictive biomarker / "
+            "patient-selection marker, not a drug target. No target-suitability score. | "
+            f"Lens balance: {label} ({tally})"
+        )
+    elif band:
         # The decision leads: the score carries the lens weights and the direction gate,
         # while the lens balance does not (three supporting lenses printed "Support" above
         # a DEPRIORITISE score).
@@ -421,6 +432,9 @@ def _experiment_section(results: list[dict[str, Any]]) -> str:
         target = r.get("target", "unknown")
         rationale = r.get("rationale", "")
         band = f" ({r['band']})" if r.get("band") else ""
+        if r.get("band") == "NOT_SCORED" or r.get("stub"):
+            lines.append(f"**{target}** — not scored as a drug target{band}\n> {rationale}")
+            continue
         lines.append(f"**{target}** — Score: {score}/100{band}\n> {rationale}")
         if r.get("rationale_source") == "deterministic":
             lines.append(
@@ -562,7 +576,12 @@ def _gap_section(review_gaps: list[dict[str, Any]], extra_issues: list[str] | No
     ]
     parts += open_lines or ["No open issues found by these checks."]
     if clean:
-        parts.append(f"No issue detected: {', '.join(clean)}.")
+        # A clean stage listed after an investigator failure (or any other synthesis
+        # issue) used to read as "No issue detected" for the whole run.
+        if extra_issues:
+            parts.append(f"Checked without issue: {', '.join(clean)} (run degraded — see above).")
+        else:
+            parts.append(f"No issue detected: {', '.join(clean)}.")
     return "\n\n".join(parts)
 
 
@@ -761,6 +780,20 @@ def render_dropped_claims(dropped: list[dict[str, Any]] | None) -> str:
     return "\n".join(blocks)
 
 
+def _quality_headline(evidence_summary: list[dict[str, Any]], quality_map: dict[str, Any]) -> str:
+    """Count records the run kept and used, not every quality-map entry.
+
+    The quality map has one row per scored source (1,453 in a BRCA1 run). The
+    sentence is about the records that reached the analysis: those kept.
+    """
+    if evidence_summary:
+        used = sum(1 for e in evidence_summary if e.get("verdict") == "keep")
+        return f"Quality assessments made on {used} kept evidence records used in this run."
+    if quality_map:
+        return f"Quality assessments made on {len(quality_map)} evidence sources."
+    return "_No source quality assessments available._"
+
+
 def render_report(
     target_gene: str,
     disease: str,
@@ -860,7 +893,7 @@ def render_report(
 
 ## Source Quality Notes
 
-{f"Quality assessments made on {len(quality_map)} evidence sources." if quality_map else "_No source quality assessments available._"}
+{_quality_headline(evidence_summary, quality_map)}
 
 {_prose_checks_section(critiques)}
 
@@ -1211,7 +1244,9 @@ class ReportAgent(BaseAgent):
         except Exception as exc:  # provenance is metadata — never block the report on it
             _log.warning("report: could not resolve run provenance: %s", describe_exception(exc))
             provenance = None
-        report_dir = _REPORT_ROOT / target_gene / _safe_id(disease_id) / _safe_direction(direction)
+        report_dir = unique_report_dir(
+            _REPORT_ROOT, target_gene, disease_id, direction, str(msg.run_id)
+        )
         report_dir.mkdir(parents=True, exist_ok=True)
 
         # This run's verdicts, by evidence id: rows taken from the evidence cache belong to

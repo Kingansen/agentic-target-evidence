@@ -3,8 +3,9 @@
 
 """Target-suitability score — deterministic, config-driven (config/scoring.yaml).
 
-Computed from the lens verdicts, the candidate on-target liabilities and the Mendelian
-causality floor; the experiment agent's LLM only explains it.
+Computed from the lens verdicts, the candidate on-target liabilities and, only when
+the direction-of-effect reading supports the hypothesis, a small Mendelian bonus.
+The experiment agent's LLM only explains it.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from pydantic import BaseModel
 
 from services.evidence.liabilities import DIRECTION_HARM_SYSTEM
 
-_DEFAULT_FLOOR = 70
+_DEFAULT_MENDELIAN_BONUS = 5
 _DEFAULT_CONFIG_PATH = Path("config/scoring.yaml")
 
 
@@ -27,8 +28,9 @@ _DEFAULT_CONFIG_PATH = Path("config/scoring.yaml")
 #
 # The score was a number the experiment LLM chose, which drifted between runs with the
 # same lens verdicts and ignored liabilities the report had flagged. It is now computed
-# from the lens verdicts, the candidate liabilities and the Mendelian floor, with every
-# weight in config/scoring.yaml; the LLM only writes the rationale around it.
+# from the lens verdicts, the candidate liabilities and (when direction agrees) a
+# Mendelian bonus, with every weight in config/scoring.yaml; the LLM only writes the
+# rationale around it.
 
 _DEFAULT_LENS_WEIGHTS: dict[str, float] = {
     "genetics": 0.25,
@@ -56,7 +58,7 @@ class ScoringConfig(BaseModel):
     liability_points: dict[str, float] = dict(_DEFAULT_LIABILITY_POINTS)
     liability_penalty_cap: float = _DEFAULT_LIABILITY_CAP
     human_exposure_factor: float = _DEFAULT_HUMAN_EXPOSURE_FACTOR
-    mendelian_floor: int = _DEFAULT_FLOOR
+    mendelian_direction_bonus: int = _DEFAULT_MENDELIAN_BONUS
     bands: list[tuple[int, str]] = list(_DEFAULT_BANDS)
     direction_gate: dict[str, float] = dict(_DEFAULT_DIRECTION_GATE)
 
@@ -78,8 +80,10 @@ def load_scoring_config(path: Path | None = None) -> ScoringConfig:
             "human_exposure_factor": float(
                 data.get("human_exposure_factor", cfg.human_exposure_factor)
             ),
-            "mendelian_floor": int(
-                data.get("mendelian_causality_score_floor", cfg.mendelian_floor)
+            # The old ``mendelian_causality_score_floor`` key is ignored on purpose:
+            # a leftover 70 in a local yaml must not put the floor back.
+            "mendelian_direction_bonus": int(
+                data.get("mendelian_direction_bonus", cfg.mendelian_direction_bonus)
             ),
             "bands": sorted(((int(b["min"]), str(b["label"])) for b in data["bands"]), reverse=True)
             if data.get("bands")
@@ -105,6 +109,9 @@ class SuitabilityScore(BaseModel):
     band: str
     evidence_score: float  # 0–100 from the lens verdicts alone
     liability_penalty: float
+    # True when the conditional Mendelian bonus was added. The key keeps its old
+    # name so a score breakdown written before the floor was removed still loads;
+    # it no longer means "the score was lifted to 70".
     mendelian_floor_applied: bool
     direction_gate: str = ""  # "cap 30" when the direction-of-effect gate applied
     lenses_with_verdict: int
@@ -141,6 +148,7 @@ def compute_suitability(
     mendelian_grade: bool = False,
     direction_verdict: str = "",
     direction_against: float = 0.0,
+    no_target_precedent: bool = False,
     config: ScoringConfig | None = None,
 ) -> SuitabilityScore:
     """Score = 50 + 50 × (weighted mean of signed lens confidences) − liability penalty.
@@ -158,11 +166,17 @@ def compute_suitability(
     through the genetics and clinical lenses and the direction gate only. Open
     liabilities count both here and through the safety verdict: one weighs each
     liability by severity, the other whether the target is safe overall.
-    The Mendelian floor lifts the score only when safety does not oppose and no counted
-    high-severity liability is open. Last, the direction-of-effect gate caps it when the
-    evidence on which way of changing the target helps (``direction_verdict`` /
-    ``direction_against``,
+    A Mendelian-grade gene earns a small bonus only when the direction-of-effect
+    reading supports the hypothesis (``direction_verdict == "supports"``) and safety
+    does not oppose and no counted high-severity liability is open. Causality alone
+    does not lift the score: a tumour suppressor can be causal in the direction that
+    should not be drugged. ``no_target_precedent`` records that drug records were
+    retrieved but none of them act on this gene. Last, the direction-of-effect gate
+    caps the score when the evidence on which way of changing the target helps
+    (``direction_verdict`` / ``direction_against``,
     services/evidence/direction_of_effect.py) contradicts the requested direction.
+    An unspecified request whose evidence determines a direction is that case: the
+    reading's verdict is ``contradicts`` and this cap fires.
     """
     cfg = config or load_scoring_config()
     by_lens = {str(v.get("lens")): v for v in lens_verdicts if v.get("lens")}
@@ -222,15 +236,33 @@ def compute_suitability(
     floor_applied = False
     safety = str((by_lens.get("safety") or {}).get("overall_verdict") or "")
     high_open = any(li.get("severity") == "high" for li in items) and not human_exposure
-    if mendelian_grade and score < cfg.mendelian_floor:
+    # Bonus, not a floor. It applies only when the direction evidence supports the
+    # hypothesis under test. An unknown or contradicted direction gets nothing,
+    # however strong the Mendelian causality is.
+    if mendelian_grade and direction_verdict == "supports" and cfg.mendelian_direction_bonus:
         if safety == "oppose" or high_open:
             notes.append(
-                "Mendelian floor not applied: safety opposes or a high-severity liability is open"
+                "Mendelian direction bonus not applied: safety opposes or a "
+                "high-severity liability is open"
             )
         else:
-            score = float(cfg.mendelian_floor)
+            score += float(cfg.mendelian_direction_bonus)
             floor_applied = True
-            notes.append(f"Mendelian causality floor applied ({cfg.mendelian_floor})")
+            notes.append(
+                "Mendelian direction bonus applied "
+                f"(+{cfg.mendelian_direction_bonus}): human genetics and the "
+                "direction-of-effect reading support the hypothesis"
+            )
+    elif mendelian_grade:
+        notes.append(
+            "Mendelian causality noted, no score bonus: the direction-of-effect "
+            "reading does not support the hypothesis"
+        )
+    if no_target_precedent:
+        notes.append(
+            "No drugged-target regulatory or clinical precedent "
+            "(drug records in this run do not act on the query gene)"
+        )
     dgate = cfg.direction_gate
     direction_applied = ""
     if (

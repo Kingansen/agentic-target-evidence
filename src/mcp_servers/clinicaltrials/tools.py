@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel
 
 from core.exceptions import MCPToolError
+from core.pilot import trial_max, trial_page_size
 
 _CT_BASE = "https://clinicaltrials.gov/api/v2/studies"
 
@@ -129,8 +130,8 @@ async def count_condition_trials(condition: str) -> ConditionTrialLandscape:
     )
 
 
-_MAX_TRIALS = 1000
-_PAGE_SIZE = 200
+_MAX_TRIALS = trial_max()
+_PAGE_SIZE = trial_page_size()
 _FIELDS = (
     "NCTId,BriefTitle,OverallStatus,Phase,"
     "Condition,InterventionName,EnrollmentCount,StartDate,HasResults,"

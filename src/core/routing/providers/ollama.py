@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import time
+from typing import Any
 
 from langfuse import LangfuseOtelSpanAttributes
 from ollama import AsyncClient
@@ -100,11 +101,11 @@ class OllamaProvider:
                     num_ctx,
                 )
                 t0 = time.monotonic()
-                response = await self._client.chat(
-                    model=self._model,
-                    messages=messages,
-                    think=self._think,
-                    options={
+                chat_kwargs: dict[str, Any] = {
+                    "model": self._model,
+                    "messages": messages,
+                    "think": self._think,
+                    "options": {
                         "temperature": req.temperature,
                         "num_predict": req.max_tokens,
                         "num_ctx": num_ctx,
@@ -112,7 +113,12 @@ class OllamaProvider:
                         # source of run-to-run variation (OLLAMA_SEED; -1 = random).
                         "seed": _seed(),
                     },
-                )
+                }
+                # Ollama constrains the reply to this JSON schema (format=). Only lens
+                # verdict calls set it; other tasks stay free text.
+                if req.response_schema:
+                    chat_kwargs["format"] = req.response_schema
+                response = await self._client.chat(**chat_kwargs)
                 latency_ms = (time.monotonic() - t0) * 1000
                 logger.info(
                     "[ollama] %-20s ← %s  %.0f ms  in=%d out=%d tokens",

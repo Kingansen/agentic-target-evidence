@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, NotRequired, TypedDict
 from uuid import UUID
 
 from .evidence import CoreClaim, Evidence
@@ -54,7 +54,18 @@ class PipelineState(TypedDict):
     run_id: UUID
     target_gene: str
     disease: str
-    direction: str  # inhibit | activate | degrade | modulate | unspecified
+    direction: str  # inhibit | activate | degrade | modulate | restore | unspecified
+    # Proposed and confirmed at the human-review pause. Absent on checkpoints that
+    # predate them. ``unspecified`` is not a hypothesis: the pause replaces it.
+    modality: NotRequired[str]
+    hypothesis_type: NotRequired[
+        str
+    ]  # direct_target | synthetic_lethal_partner | predictive_biomarker
+    context_gene: NotRequired[str]  # e.g. BRCA1 when the drug target is PARP1
+    context_state: NotRequired[str]  # e.g. loss_of_function
+    hypothesis_proposal: NotRequired[dict[str, Any]]
+    hypothesis_confirmation: NotRequired[dict[str, Any]]
+    hypothesis_confirmed: NotRequired[bool]
     population: str | None
     tissue: str | None
     gene_id: str  # Ensembl ID (e.g. ENSG00000012048) for database lookups

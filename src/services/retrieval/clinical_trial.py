@@ -13,6 +13,7 @@ from core.telemetry.langfuse import span
 from mcp_servers.clinicaltrials.tools import TrialRecord, search_trials
 from schemas.evidence import DataClass, Direction, Evidence, EvidenceType
 from services._common import make_provenance
+from services.evidence.evidence_role import classify_evidence_role, text_from_extra
 
 _SERVICE = "services/retrieval/clinical_trial"
 
@@ -105,6 +106,24 @@ async def fetch_trials(
             f"{r.nct_id}.md",
             _render_markdown(r),
         )
+        extra = {
+            "title": r.title,
+            "status": r.status,
+            "phase": r.phase,
+            "enrollment": r.enrollment,
+            "interventions": r.interventions,
+            "conditions": r.conditions,
+            "sponsor": r.sponsor,
+            "brief_summary": r.brief_summary,
+            "participation_criteria": r.participation_criteria.model_dump(),
+            "study_plan": r.study_plan.model_dump(),
+            "design_details": r.study_plan.intervention_model_description,
+            "record_dates": r.record_dates.model_dump(),
+        }
+        role = classify_evidence_role(
+            gene=gene,
+            text=text_from_extra(extra, r.title, r.brief_summary or ""),
+        )
         evidences.append(
             Evidence(
                 evidence_id=uuid.uuid4(),
@@ -121,20 +140,8 @@ async def fetch_trials(
                 classification=DataClass.NON_SENSITIVE,
                 provenance=prov,
                 direction=direction_enum,
-                extra={
-                    "title": r.title,
-                    "status": r.status,
-                    "phase": r.phase,
-                    "enrollment": r.enrollment,
-                    "interventions": r.interventions,
-                    "conditions": r.conditions,
-                    "sponsor": r.sponsor,
-                    "brief_summary": r.brief_summary,
-                    "participation_criteria": r.participation_criteria.model_dump(),
-                    "study_plan": r.study_plan.model_dump(),
-                    "design_details": r.study_plan.intervention_model_description,
-                    "record_dates": r.record_dates.model_dump(),
-                },
+                evidence_role=role,
+                extra=extra,
             )
         )
     return evidences

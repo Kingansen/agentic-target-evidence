@@ -41,6 +41,7 @@ from mcp_servers.openfda.tools import (
 from mcp_servers.opentargets.tools import SALT_SUFFIX_RE
 from schemas.evidence import DataClass, Direction, Evidence, EvidenceType
 from services._common import make_provenance
+from services.evidence.evidence_role import classify_evidence_role
 
 _SERVICE = "services/retrieval/openfda"
 _MAX_FAERS_DRUGS = 5  # cap FAERS calls to avoid rate-limit pressure
@@ -112,11 +113,31 @@ def _stamp(
         if indicates_disease(label.indications_and_usage or "", disease)
         else "other"
     )
+    # A label whose mechanism names a different gene (olaparib → PARP, queried as
+    # BRCA1) is not "acts_on_target" even when the indication names the disease.
+    # The role is what the lenses filter on; relation stays for older readers.
+    role = classify_evidence_role(
+        gene=gene,
+        text=" ".join(
+            part
+            for part in (
+                label.drug_name,
+                label.mechanism_of_action,
+                label.indications_and_usage or "",
+            )
+            if part
+        ),
+        target_relation=relation,
+        mechanism_text=label.mechanism_of_action or "",
+    )
+    if role == "drugged_target":
+        acts, relation = True, "acts_on_target"
     return {
         **label.model_dump(),
         "target_drug": acts,
         "target_action_type": (hit or {}).get("action_type", ""),
         "target_relation": relation,
+        "evidence_role": role,
         "retrieval_version": RETRIEVAL_VERSION,
     }
 
@@ -185,6 +206,8 @@ async def fetch_openfda(
                 classification=DataClass.NON_SENSITIVE,
                 provenance=label_prov,
                 direction=direction_enum,
+                target_relation=stamps[label.drug_name]["target_relation"],
+                evidence_role=stamps[label.drug_name].get("evidence_role"),
                 extra=stamps[label.drug_name],
             )
         )
@@ -233,8 +256,11 @@ async def fetch_openfda(
                     **bundle.model_dump(),
                     "target_drug": stamps[label.drug_name]["target_drug"],
                     "target_relation": stamps[label.drug_name]["target_relation"],
+                    "evidence_role": stamps[label.drug_name].get("evidence_role"),
                     "retrieval_version": RETRIEVAL_VERSION,
                 },
+                target_relation=stamps[label.drug_name]["target_relation"],
+                evidence_role=stamps[label.drug_name].get("evidence_role"),
             )
         )
 

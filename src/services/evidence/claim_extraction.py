@@ -57,6 +57,7 @@ from schemas.evidence import (
 )
 from services.evidence.claim_effect import settle_effect
 from services.evidence.constraint_interpret import interpret_constraint as _interpret_constraint
+from services.evidence.evidence_role import classify_evidence_role, text_from_extra
 from services.evidence.grounding import GroundedPaper
 from services.evidence.readings import build_dependency_reading
 
@@ -539,6 +540,20 @@ def _sentence(raw: object, paper: GroundedPaper | None) -> int | None:
     return number if 0 <= number < len(paper.sentences) else None
 
 
+def _role_for(source: Evidence, text: str) -> str | None:
+    """Deterministic role. A role already stamped at retrieval is kept; the
+    model's claim JSON is not trusted to file a PARP inhibitor under BRCA1."""
+    if source.evidence_role:
+        return source.evidence_role
+    extra = source.extra or {}
+    return classify_evidence_role(
+        gene=source.gene,
+        text=text_from_extra(extra, text),
+        target_relation=target_relation(source),
+        mechanism_text=str(extra.get("mechanism_of_action") or ""),
+    )
+
+
 def _build_core_claim(
     claim: dict[str, Any],
     source: Evidence,
@@ -588,6 +603,7 @@ def _build_core_claim(
         effect_source=effect.effect_source,
         sentence=_sentence(claim.get("sentence"), paper),
         target_relation=target_relation(source),
+        evidence_role=_role_for(source, text),
         population=source.population,
         evidence_type=source.evidence_type,
         claim_text=text,
@@ -657,6 +673,7 @@ def structured_claims(ev: Evidence, run_id: UUID, trace_id: str) -> list[CoreCla
             disease_id=ev.disease_id,
             direction=Direction.UNSPECIFIED,
             target_relation=target_relation(ev),
+            evidence_role=_role_for(ev, text),
             population=ev.population,
             evidence_type=ev.evidence_type,
             claim_text=text,

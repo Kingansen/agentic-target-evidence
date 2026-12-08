@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
 
+from core.pilot import grounding_sentence_max
 from mcp_servers.pubtator.tools import PubTatorAnnotation, PubTatorDocument
 from services.evidence.drug_precedent import drug_key
 
@@ -65,8 +66,9 @@ _KINDS: dict[str, MentionKind] = {
 # at 1, 407 and 258.
 MAX_SENTENCES_PER_PAPER = 1
 # Sentences read per run: one a paper still grows with the literature (BACE1 · Alzheimer
-# disease: 1006 papers, 754 sentences, 26 minutes at 2.1 s a sentence). 500 is about 17.
-MAX_SENTENCES_PER_RUN = 500
+# disease: 1006 papers, 754 sentences, 26 minutes at 2.1 s a sentence). 500 is about 17
+# minutes. PILOT_MAX_ITEMS lowers it; unset, this stays 500.
+MAX_SENTENCES_PER_RUN = grounding_sentence_max()
 
 
 class TargetIdentity(BaseModel):

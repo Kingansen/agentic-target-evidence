@@ -59,7 +59,9 @@ _INCREASE = frozenset(
         "RELEASING AGENT",
     }
 )
-# Requested directions by effect. "modulate"/"unspecified" have none.
+# Requested directions by effect. "modulate"/"unspecified" have none: the
+# direction gate treats that as an unspecified request (see assess_direction),
+# not as a direction the evidence can support. "restore" asks to put activity back.
 _REQUESTED: dict[str, Effect] = {
     "inhibit": "decrease",
     "degrade": "decrease",
