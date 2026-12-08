@@ -57,10 +57,14 @@ async def main(
     disease: str,
     tissue: str | None,
     population: str | None,
-    direction: str = "unspecified",
+    direction: str | None = None,
     force_refresh: bool = False,
     resume_thread_id: str | None = None,
     from_node: str | None = None,
+    modality: str | None = None,
+    hypothesis_type: str | None = None,
+    context_gene: str | None = None,
+    context_state: str | None = None,
 ) -> None:
     from capabilities.target_validation.workflow import (
         build_graph,
@@ -136,12 +140,18 @@ async def main(
                 print(f"Gene ID: {gene_id}")
             if disease_id:
                 print(f"Disease: {disease_id}")
-            print(f"Direction: {direction}")
+            # Empty direction is not stored as "unspecified". The review pause
+            # proposes one. A direction passed on the command line is kept.
+            print(f"Direction: {direction or '(propose at review)'}")
             initial_state = {
                 "run_id": run_id,
                 "target_gene": gene,
                 "disease": disease,
-                "direction": direction,
+                "direction": direction or "",
+                "modality": modality or "",
+                "hypothesis_type": hypothesis_type or "",
+                "context_gene": context_gene or "",
+                "context_state": context_state or "",
                 "gene_id": gene_id,
                 "disease_id": disease_id,
                 "population": population,
@@ -194,10 +204,8 @@ async def main(
                 print("Pipeline complete — no report URI in state")
 
 
-if __name__ == "__main__":
-    # Import the valid node list early for argparse validation (before Ollama warmup).
-    from capabilities.target_validation.workflow import NODE_TO_JUMP_TARGET
-
+def build_parser(nodes: dict[str, str]) -> argparse.ArgumentParser:
+    """CLI. ``--direction`` has no default: omitting it asks the review pause to propose one."""
     parser = argparse.ArgumentParser(description="Gene target validation pipeline")
     parser.add_argument(
         "gene",
@@ -215,9 +223,45 @@ if __name__ == "__main__":
     parser.add_argument("--population", default=None)
     parser.add_argument(
         "--direction",
-        default="unspecified",
-        choices=["inhibit", "activate", "degrade", "modulate", "unspecified"],
-        help="Therapeutic hypothesis direction (v0.5 entity dimension)",
+        default=None,
+        choices=["inhibit", "activate", "degrade", "modulate", "restore"],
+        help=(
+            "Therapeutic direction. Omit it to have the review pause propose one "
+            "(restore, inhibit, activate, degrade, modulate). 'unspecified' is not a choice."
+        ),
+    )
+    parser.add_argument(
+        "--modality",
+        default=None,
+        choices=[
+            "small_molecule",
+            "antibody",
+            "gene_therapy",
+            "ASO_siRNA",
+            "degrader",
+            "cell_therapy",
+            "other",
+        ],
+        help="Drug modality. Omit it to have the review pause propose one.",
+    )
+    parser.add_argument(
+        "--hypothesis-type",
+        default=None,
+        choices=["direct_target", "synthetic_lethal_partner", "predictive_biomarker"],
+        help=(
+            "direct_target, synthetic_lethal_partner (set --context-gene), or "
+            "predictive_biomarker. Omit it to have the review pause propose one."
+        ),
+    )
+    parser.add_argument(
+        "--context-gene",
+        default=None,
+        help="Context gene for a synthetic-lethal hypothesis (BRCA1 when the target is PARP1).",
+    )
+    parser.add_argument(
+        "--context-state",
+        default=None,
+        help="Context state, e.g. loss_of_function.",
     )
     parser.add_argument(
         "--force-refresh",
@@ -237,9 +281,17 @@ if __name__ == "__main__":
         default=None,
         help=(
             "Node to restart from when using --resume (default: report). "
-            f"Valid: {', '.join(sorted(NODE_TO_JUMP_TARGET))}"
+            f"Valid: {', '.join(sorted(nodes))}"
         ),
     )
+    return parser
+
+
+if __name__ == "__main__":
+    # Import the valid node list early for argparse validation (before Ollama warmup).
+    from capabilities.target_validation.workflow import NODE_TO_JUMP_TARGET
+
+    parser = build_parser(NODE_TO_JUMP_TARGET)
     args = parser.parse_args()
 
     if args.resume:
@@ -271,5 +323,9 @@ if __name__ == "__main__":
             args.force_refresh,
             resume_thread_id=args.resume,
             from_node=args.from_node,
+            modality=args.modality,
+            hypothesis_type=args.hypothesis_type,
+            context_gene=args.context_gene,
+            context_state=args.context_state,
         )
     )

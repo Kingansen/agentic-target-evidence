@@ -14,6 +14,7 @@ from core.persistence.artifact_store import (
     _safe_id,
     archive_raw,
     export_summary_csv,
+    unique_report_dir,
 )
 from core.persistence.models import EvidenceRow
 
@@ -212,3 +213,16 @@ class TestExportSummaryCsv:
         data_row = lines[2]
         assert "file://" not in data_row
         assert "papers/1.md" in data_row
+
+
+def test_two_runs_do_not_share_a_report_directory(tmp_path: Path) -> None:
+    first = unique_report_dir(tmp_path, "BRCA1", "MONDO_0007254", "inhibit", "run-aaa")
+    second = unique_report_dir(tmp_path, "BRCA1", "MONDO_0007254", "inhibit", "run-bbb")
+    assert first != second
+    assert first.name == "run-aaa"
+    assert second.name == "run-bbb"
+    first.mkdir(parents=True)
+    (first / "report.md").write_text("first")
+    second.mkdir(parents=True)
+    (second / "report.md").write_text("second")
+    assert (first / "report.md").read_text() == "first"

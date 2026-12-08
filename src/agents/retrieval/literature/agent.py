@@ -12,6 +12,7 @@ from typing import Any
 from agents._common import make_provenance, result_msg
 from agents.retrieval.literature.contract import CONTRACT
 from core.persistence.artifact_store import archive_raw
+from core.pilot import piloting, role_max, target_max, target_min
 from harness.base_agent import BaseAgent
 from harness.context import RunContext
 from mcp_servers.pubmed.tools import (
@@ -28,8 +29,10 @@ from services.evidence.model_phenotypes import find_model_phenotypes
 
 logger = logging.getLogger(__name__)
 
-_TARGET_MIN = 20
-_TARGET_MAX = 1000
+# Snapshotted at import. PILOT_MAX_ITEMS must be set before this module loads
+# (run_analysis calls load_dotenv first; core.pilot also loads the .env).
+_TARGET_MIN = target_min()
+_TARGET_MAX = target_max()
 
 # Target-level queries that do not depend on the disease. The gene × disease query
 # misses evidence the lenses need about the *target*: human genetics outside the
@@ -37,10 +40,10 @@ _TARGET_MAX = 1000
 # type-2-diabetes risk) and safety studies.
 # Each is small and relevance-ranked; its papers carry ``retrieval_role``.
 _ROLE_MAX = {
-    "target_genetics": 40,
-    "target_human_genetics": 30,
-    "target_safety": 30,
-    "target_perturbation_models": 40,
+    "target_genetics": role_max(40),
+    "target_human_genetics": role_max(30),
+    "target_safety": role_max(30),
+    "target_perturbation_models": role_max(40),
 }
 # Bump when the role queries change, so cached literature gets the new queries' papers.
 # 2: perturbation studies in animal models of the disease.
@@ -319,7 +322,13 @@ class LiteratureAgent(BaseAgent):
 
         records: list[PubMedRecord] = []
         for _ in range(self.contract.max_loops):
-            records = await search_pubmed(query, max_results=_TARGET_MAX)
+            # A 30-paper recency slice is a poor sample. While piloting, ask PubMed
+            # for its relevance order. The default order is unchanged otherwise.
+            records = await search_pubmed(
+                query,
+                max_results=_TARGET_MAX,
+                sort="relevance" if piloting() else None,
+            )
             count = len(records)
             if count > _TARGET_MAX:
                 query = _narrow(query)

@@ -36,7 +36,13 @@ DEFAULT_STEP_BUDGET = 200
 class RunRequest(BaseModel):
     target_gene: str
     disease: str
-    direction: str = "unspecified"
+    # Empty means "propose a direction at the review pause". ``unspecified`` is
+    # still accepted from older clients and is treated the same way.
+    direction: str = ""
+    modality: str = ""
+    hypothesis_type: str = ""
+    context_gene: str = ""
+    context_state: str = ""
     population: str | None = None
     tissue: str | None = None
     step_budget: int = DEFAULT_STEP_BUDGET
@@ -49,6 +55,23 @@ class RunRequest(BaseModel):
 
 class HitlApproveRequest(BaseModel):
     overrides: dict[str, bool] = {}
+    # Optional confirmation of the proposal shown at the review pause. Omitted
+    # fields keep the proposal (or a direction the run already carried).
+    direction: str | None = None
+    modality: str | None = None
+    hypothesis_type: str | None = None
+    context_gene: str | None = None
+    context_state: str | None = None
+
+    def confirmation(self) -> dict[str, str]:
+        raw = {
+            "direction": self.direction,
+            "modality": self.modality,
+            "hypothesis_type": self.hypothesis_type,
+            "context_gene": self.context_gene,
+            "context_state": self.context_state,
+        }
+        return {k: v for k, v in raw.items() if v}
 
 
 # ---------------------------------------------------------------------------
@@ -120,6 +143,10 @@ def _make_initial_state(
             "target_gene": req.target_gene,
             "disease": req.disease,
             "direction": req.direction,
+            "modality": req.modality,
+            "hypothesis_type": req.hypothesis_type,
+            "context_gene": req.context_gene,
+            "context_state": req.context_state,
             "population": req.population,
             "tissue": req.tissue,
             "gene_id": gene_id,

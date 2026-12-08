@@ -55,7 +55,9 @@ def _cloud_providers(cfgs: dict[str, ProviderConfig]) -> dict[str, ModelProvider
     google = cfgs.get("google", empty)
     google_key = _resolved(google.api_key)
     use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in (
-        "1", "true", "yes",
+        "1",
+        "true",
+        "yes",
     ) and bool(os.environ.get("GOOGLE_CLOUD_PROJECT"))
     if google_key or use_vertex:
         providers["google"] = GoogleProvider(

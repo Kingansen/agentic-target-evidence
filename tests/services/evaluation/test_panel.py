@@ -56,7 +56,15 @@ def test_the_fixture_is_well_formed():
         assert set(e.lenses) == lenses, e.gene
         assert all(set(v) <= verdicts for v in e.lenses.values()), e.gene
         assert set(e.bands) <= bands, e.gene
-    assert all(set(e.bands) <= bands for e in load_expectations("held_out"))
+    held_out_bands = bands | {"NOT_SCORED"}
+    assert all(set(e.bands) <= held_out_bands for e in load_expectations("held_out"))
+    brca = [
+        e
+        for e in load_expectations("held_out")
+        if e.gene in {"BRCA1", "PARP1"} and "breast cancer" in e.disease
+    ]
+    assert len(brca) == 4
+    assert len({e.key for e in brca}) == 4
 
 
 # ------------------------------------------------------------- lens signal under the gates

@@ -129,6 +129,42 @@ class ExperimentAgent(BaseAgent):
         spec = msg.task_spec or {}
         target_gene = spec.get("target_gene", "unknown")
         disease = spec.get("disease", "unknown")
+        # A biomarker hypothesis is not a target-suitability question. Scoring it
+        # would repeat the BRCA1 failure: a causal gene looks like a drug target.
+        if spec.get("hypothesis_type") == "predictive_biomarker":
+            context = str(spec.get("context_gene") or "")
+            rationale = (
+                f"{target_gene} is posed as a predictive biomarker for patient selection "
+                f"in {disease}"
+                + (f" (context {context})" if context else "")
+                + ", not as the drug target. No target-suitability score was computed."
+            )
+            return AgentMessage(
+                message_id=uuid.uuid4(),
+                run_id=msg.run_id,
+                from_agent=msg.to_agent,
+                to_agent=msg.from_agent,
+                intent="result",
+                payload={
+                    "experiment_results": [
+                        {
+                            "target": target_gene,
+                            "score": None,
+                            "band": "NOT_SCORED",
+                            "rationale": rationale,
+                            "rationale_source": "deterministic",
+                            "supporting_evidence_ids": [],
+                            "lens_summary": {},
+                            "score_breakdown": {
+                                "band": "NOT_SCORED",
+                                "hypothesis_type": "predictive_biomarker",
+                            },
+                            "stub": "diagnostic_patient_selection",
+                        }
+                    ]
+                },
+                trace_id=msg.trace_id,
+            )
         lens_summaries = spec.get("lens_summaries") or spec.get("lens_verdicts") or []
         genetics_floor_signals = spec.get("genetics_floor_signals") or {}
         liabilities: list[dict[str, Any]] = list(spec.get("candidate_liabilities") or [])
@@ -147,6 +183,7 @@ class ExperimentAgent(BaseAgent):
             mendelian_grade=mendelian_grade_from_signals(genetics_floor_signals),
             direction_verdict=str((spec.get("direction_reading") or {}).get("verdict") or ""),
             direction_against=float((spec.get("direction_reading") or {}).get("against") or 0.0),
+            no_target_precedent=bool(spec.get("no_target_precedent")),
         )
 
         user_content = (

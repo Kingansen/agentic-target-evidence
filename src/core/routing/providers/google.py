@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from typing import Any, cast
-
-import os
 
 from google import genai
 from google.genai import types as genai_types
@@ -58,22 +57,33 @@ class GoogleProvider:
 
         model = req.model_override or self._model
         contents = _to_gemini_contents(req.messages)
-        _low = {t.strip() for t in os.getenv(
-            "GOOGLE_LOW_THINK_TASKS",
-            "screening,knowledge_extraction,claim_extraction,source_quality").split(",")}
+        _low = {
+            t.strip()
+            for t in os.getenv(
+                "GOOGLE_LOW_THINK_TASKS",
+                "screening,knowledge_extraction,claim_extraction,source_quality",
+            ).split(",")
+        }
         _cap, _tc = req.max_tokens, None
         if (req.task or "") in _low and os.getenv("GOOGLE_THINKING_LEVEL"):
             _tc = genai_types.ThinkingConfig(thinking_level=os.environ["GOOGLE_THINKING_LEVEL"])
         elif (req.task or "") in _low and os.getenv("GOOGLE_THINKING_BUDGET"):
-            _tc = genai_types.ThinkingConfig(thinking_budget=int(os.environ["GOOGLE_THINKING_BUDGET"]))
+            _tc = genai_types.ThinkingConfig(
+                thinking_budget=int(os.environ["GOOGLE_THINKING_BUDGET"])
+            )
         elif _cap:
             _cap += int(os.getenv("GOOGLE_THINKING_HEADROOM", "4096"))
-        config = genai_types.GenerateContentConfig(
-            system_instruction=req.system,
-            max_output_tokens=_cap,
-            temperature=req.temperature,
-            thinking_config=_tc,
-        )
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": req.system,
+            "max_output_tokens": _cap,
+            "temperature": req.temperature,
+            "thinking_config": _tc,
+        }
+        if req.response_schema:
+            # JSON mime type so the reply is one object. The lens parser still
+            # validates it; a provider that ignores the hint is unchanged.
+            config_kwargs["response_mime_type"] = "application/json"
+        config = genai_types.GenerateContentConfig(**config_kwargs)
 
         tracer = get_tracer()
         with tracer.start_as_current_span(f"google.{req.task or 'complete'}") as gen_span:

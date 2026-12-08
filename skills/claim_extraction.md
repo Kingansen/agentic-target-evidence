@@ -37,6 +37,17 @@ Report what the claim itself says, never what you know about the gene or what a 
   - `none`: no effect, or no outcome stated.
 - `off_target`: `true` only when the claim ascribes the outcome to something other than the target (a drug's off-target effect, another gene); omit it otherwise.
 
+## Evidence role
+
+When the document is about a drug, name what it is evidence of for the query gene. Code re-checks this and will override it; still set it so the JSON matches the text.
+
+- `drugged_target`: the drug acts on the query gene
+- `predictive_biomarker`: the query gene's mutation selects patients for a drug that acts on a different protein
+- `synthetic_lethal_context`: the query gene's loss is the context in which a drug on a different protein works
+- `causal_gene`: the gene causes or predisposes to the disease; no drug on it is described
+- `indication_precedent`: a drug is approved in the disease by a mechanism that is not this gene
+- `unrelated`: the record mentions the gene or the disease and is about neither role
+
 ## Output format
 
 Return a JSON array with one object per input document, in the same order as the input:

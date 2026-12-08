@@ -154,3 +154,12 @@ def test_screening_is_clean_at_or_under_a_fifth_without_verdict():
         "screening"
     ]
     assert gap == {"stage": "screening", "missing_aspects": [], "completeness_score": 100}
+
+
+def test_an_unparsed_lens_is_a_gap_even_if_its_label_says_support():
+    lenses = {n: {"verdict": "support", "open_checks": [], "parse_ok": True} for n in _LENSES}
+    lenses["genetics"]["parse_ok"] = False
+    lenses["genetics"]["verdict"] = "support"
+    gap = _by_stage(_facts(lenses=lenses))["lenses"]
+    assert any("was not parsed" in a for a in gap["missing_aspects"])
+    assert gap["completeness_score"] < 100

@@ -18,6 +18,9 @@ class CompletionRequest(BaseModel):
     classification: DataClass
     task: str
     model_override: str | None = None  # set by harness; provider uses this over its default
+    # JSON schema for the reply, when the caller wants schema-constrained output
+    # (lens verdicts). None leaves the provider's normal free-text completion.
+    response_schema: dict[str, Any] | None = None
 
 
 class CompletionResult(BaseModel):

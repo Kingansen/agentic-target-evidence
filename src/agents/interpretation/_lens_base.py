@@ -42,6 +42,7 @@ from agents.interpretation._lens_confidence import (
 from agents.interpretation._lens_repair import SKILL as REPAIR_SKILL
 from agents.interpretation._lens_repair import repair_enabled, repair_prose
 from core import tokens
+from core.degradations import record_degradation
 from core.json_utils import loads_recovering, strip_json_fence
 from core.routing.classify import classify
 from core.routing.providers.base import CompletionRequest
@@ -59,6 +60,7 @@ from services.evidence.evidence_hierarchy import (
     infer_evidence_subtype,
     llm_prior_weight,
 )
+from services.evidence.evidence_role import classify_evidence_role, role_blocks_precedent
 from services.evidence.grounding_guards import cell_types_reported
 from services.evidence.guard_core import Violation, annotate
 from services.evidence.guard_rules import GUARD_RULES, GuardFacts, GuardFamily, GuardRule
@@ -111,14 +113,47 @@ LENS_EVIDENCE_TYPES: dict[LensName, tuple[EvidenceType, ...]] = {
 # Which drug records each lens reads, by their relation to the target
 # (schemas.evidence.TargetRelation). A label or FAERS bundle of a drug acting on other
 # proteins describes that drug, not the target: the safety lens took an indication drug's
-# adverse-event reports and a contrast agent's label as the target's liabilities. The
-# regulatory and commercial lenses still read the indication's approved drugs (class
-# precedent, standard of care); a record related by text search only reaches no lens.
-# Lenses not listed read drug records of any relation.
+# adverse-event reports and a contrast agent's label as the target's liabilities.
+# ``indication`` (approved in the disease by another mechanism — olaparib is a PARP
+# inhibitor, not a BRCA1 drug) is not target precedent for regulatory or commercial
+# either. The commercial lens still reads the disease-keyed competition aggregate,
+# which is a different evidence type. A record related by text search only reaches
+# no lens. Lenses not listed read drug records of any relation.
 LENS_TARGET_RELATIONS: dict[LensName, frozenset[str]] = {
     "safety": frozenset({"acts_on_target"}),
-    "regulatory": frozenset({"acts_on_target", "indication"}),
-    "commercial": frozenset({"acts_on_target", "indication"}),
+    "regulatory": frozenset({"acts_on_target"}),
+    "commercial": frozenset({"acts_on_target"}),
+}
+
+# Schema passed to providers that can constrain a lens reply to JSON. The parser
+# still accepts a reply that ignores it; a reply that will not parse becomes
+# insufficient evidence and a recorded degradation, not a rule-written support.
+LENS_VERDICT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "overall_verdict": {
+            "type": "string",
+            "enum": ["support", "oppose", "neutral", "insufficient_evidence"],
+        },
+        "confidence": {"type": "number"},
+        "rationale": {"type": "string"},
+        "narrative": {"type": "string"},
+        "axes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "axis": {"type": "string"},
+                    "verdict": {},
+                    "confidence": {"type": "number"},
+                    "rationale": {"type": "string"},
+                    "supporting_claim_ids": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["axis", "verdict", "confidence", "rationale"],
+            },
+        },
+    },
+    "required": ["overall_verdict", "confidence", "rationale", "axes"],
 }
 
 _VALID_VERDICTS = {"support", "oppose", "neutral", "insufficient_evidence"}
@@ -336,11 +371,22 @@ def claim_matches_lens(claim: CoreClaim, lens: LensName) -> bool:
     - **Structured** claims route by `evidence_type` membership in `LENS_EVIDENCE_TYPES`.
     - A claim from a drug record reaches a lens only if its `target_relation` is one the
       lens reads (`LENS_TARGET_RELATIONS`).
+    - A claim whose evidence role is not ``drugged_target`` does not reach the
+      clinical, regulatory, safety or commercial lenses. That is what keeps a
+      PARP-inhibitor trial or label from counting as BRCA1 target precedent. The
+      role stamped on the claim wins; otherwise it is classified from the text.
 
     ``lens`` is a plain str; `topics` holds `LensTopic` (a `StrEnum`), so ``lens in
     claim.topics`` compares by value as intended.
     """
     relation = claim.target_relation
+    role = claim.evidence_role or classify_evidence_role(
+        gene=claim.gene,
+        text=claim.claim_text,
+        target_relation=relation,
+    )
+    if role_blocks_precedent(role, lens):
+        return False
     if relation is not None and relation not in LENS_TARGET_RELATIONS.get(lens, {relation}):
         return False
     if claim.evidence_type in _LITERATURE_TYPES:
@@ -787,7 +833,11 @@ def _insufficient_verdict(
     *,
     rationale: str = _UNPARSED_RATIONALE,
     narrative: str = "",
+    model_parse_ok: bool | None = None,
 ) -> LensVerdict:
+    # The unparsed-reply fallback is not a model verdict. An evidence-gap
+    # insufficient (no claims of this lens's type) is: nothing failed to parse.
+    parsed = rationale != _UNPARSED_RATIONALE if model_parse_ok is None else model_parse_ok
     return LensVerdict(
         run_id=run_id,
         trace_id=trace_id,
@@ -800,6 +850,7 @@ def _insufficient_verdict(
         axes=[],
         rationale=rationale,
         narrative=narrative,
+        model_parse_ok=parsed,
     )
 
 
@@ -917,6 +968,7 @@ def _parse_verdict(
                     axes=axes,
                     rationale=data.get("rationale", ""),
                     narrative=data.get("narrative", ""),
+                    model_parse_ok=True,
                 )
             )
     except (json.JSONDecodeError, ValueError, TypeError):
@@ -1079,6 +1131,7 @@ async def run_lens(
             model_override=_model,
             # The verdict JSON is about 1.5K tokens; never more than the window has left.
             max_tokens=reply_room(provider, task, tokens_in, _OUTPUT_RESERVE_TOKENS),
+            response_schema=LENS_VERDICT_SCHEMA,
         )
 
     completion = await provider.complete(
@@ -1140,6 +1193,14 @@ async def run_lens(
             logger.warning(
                 "%s_lens: retry also unparseable (%r…)", lens, (retry.content or "")[:200]
             )
+    if _unparsed(verdict):
+        # A rule must not paper over this. The verdict stays insufficient evidence
+        # (model_parse_ok is false) and the run's degradation ledger records it.
+        record_degradation(
+            f"lens: {lens}",
+            "unparseable model reply",
+            "lens verdict missing; fell back to insufficient evidence",
+        )
     shown = _shown_claims(
         relevant, quality_map, disease_classes, lens, claim_limit, papers, relevance
     )
@@ -1225,6 +1286,11 @@ async def finish_verdict(
     ``shown`` must be the claims the lens (or its questions) displayed: a cited id is
     scored only if it was shown.
     """
+    # An unparsed reply is already the insufficient-evidence fallback. Axis rules,
+    # citation repair and confidence scoring must not turn it into a favourable
+    # verdict. The degradation was recorded by the caller.
+    if not verdict.model_parse_ok:
+        return verdict
     quality_map = spec.get("source_quality") or {}
     disease_classes = frozenset(spec.get("disease_classes") or ())
     target_gene = spec.get("target_gene", "unknown")

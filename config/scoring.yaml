@@ -1,11 +1,12 @@
-# Deterministic post-LLM score floors for the experiment/synthesis stage.
+# Deterministic post-LLM score adjustment for the experiment/synthesis stage.
 #
-# Genetics-lens sharpening: a target with Mendelian-grade genetic
-# causality (gold-star P/LP support, and/or a ClinGen Definitive/Strong
-# classification, and/or strong knowledge-graph corroboration) cannot score
-# below this floor. Clinical/safety uncertainty caps the upside, not the
-# genetics-driven floor. See src/services/decision/suitability.py.
-mendelian_causality_score_floor: 70
+# There is no Mendelian score floor. A gene with gold-star P/LP or a ClinGen
+# Definitive/Strong record used to be lifted to 70 even when the requested
+# direction was unspecified or contradicted (BRCA1 inhibit: causality is real,
+# inhibiting the tumour suppressor is the wrong direction). The bonus below is
+# added only when that genetics AND the direction-of-effect reading support the
+# hypothesis under test. See services/decision/suitability.py.
+mendelian_direction_bonus: 5
 
 # Deterministic suitability score (services/decision/suitability.compute_suitability):
 #   score = 50 + 50 × Σ(weight × sign × confidence) / Σ weight − liability penalty

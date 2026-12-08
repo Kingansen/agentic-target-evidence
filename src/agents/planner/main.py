@@ -592,9 +592,24 @@ async def get_hitl(run_id: UUID) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Run state not found")
     state = cast("PipelineState", snapshot.values)
     screened = state.get("screened_evidence", [])
+    from services.evidence.hypothesis import propose_hypothesis, texts_from_state
+
+    proposal = state.get("hypothesis_proposal") or propose_hypothesis(
+        gene=str(state.get("target_gene") or ""),
+        disease=str(state.get("disease") or ""),
+        direction=state.get("direction"),
+        modality=state.get("modality"),
+        hypothesis_type=state.get("hypothesis_type"),
+        context_gene=state.get("context_gene"),
+        context_state=state.get("context_state"),
+        texts=texts_from_state(state),
+    )
     return {
         "screened_evidence": [e.model_dump() for e in screened],
         "verdicts": {str(e.evidence_id): e.extra.get("screening_verdict", {}) for e in screened},
+        # The same proposal the review pause interrupts with, so a client that
+        # polls this route is not asked to invent a direction.
+        "proposal": proposal,
     }
 
 
@@ -603,10 +618,11 @@ async def approve_hitl(
     run_id: UUID, body: HitlApproveRequest, background_tasks: BackgroundTasks
 ) -> dict[str, str]:
     config: RunnableConfig = {"configurable": {"thread_id": str(run_id)}}
-    await _require_graph().aupdate_state(
-        config,
-        {"hitl_approved": True, "hitl_overrides": body.overrides},
-    )
+    update: dict[str, Any] = {"hitl_approved": True, "hitl_overrides": body.overrides}
+    confirmation = body.confirmation()
+    if confirmation:
+        update["hypothesis_confirmation"] = confirmation
+    await _require_graph().aupdate_state(config, update)
     background_tasks.add_task(_resume_after_hitl, run_id)
     return {"status": "resumed"}
 

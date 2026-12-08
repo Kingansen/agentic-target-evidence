@@ -379,9 +379,9 @@ _MENDELIAN_FLOOR = {
 }
 
 
-async def test_mendelian_floor_clamps_unfavourable_causality_axis(run_id, trace_id, lens_ctx):
-    """An LLM verdict marking causality unfavourable must be clamped to
-    favourable with floor confidence when the gene-disease pair is Mendelian-grade."""
+async def test_mendelian_floor_does_not_clamp_without_direction_support(run_id, trace_id, lens_ctx):
+    """Mendelian causality does not force a favourable axis when the direction
+    reading does not support the hypothesis. The model's unfavourable axis stands."""
     ctx, provider = lens_ctx
     bad_verdict = _valid_verdict(ov="oppose", confidence=0.4)
     import json as _json
@@ -403,14 +403,11 @@ async def test_mendelian_floor_clamps_unfavourable_causality_axis(run_id, trace_
 
     v = result.payload["lens_verdicts"][0]
     causality = next(ax for ax in v["axes"] if ax["axis"] == "causality")
-    assert causality["verdict"] is True
-    assert causality["confidence"] >= 0.60
-    assert "MENDELIAN FLOOR GUARD" in causality["rationale"]
-    # The model opposed and no human genetics read the direction: the clamped causality
-    # alone does not turn that oppose into support (settle_genetics_verdict, rule 3).
+    # The GWAS-absence guard may still flag the model's wording. It must not
+    # flip the axis to favourable: that clamp needs a supporting direction.
+    assert causality["verdict"] is False
+    assert causality["confidence"] < 0.60
     assert v["overall_verdict"] == "neutral"
-    # The clamp keeps the scorer's audit fields instead of rebuilding the axis.
-    assert causality["model_confidence"] == 0.2
 
 
 async def test_mendelian_floor_supports_when_human_genetics_agree_on_direction(
@@ -451,10 +448,28 @@ async def test_mendelian_floor_supports_when_human_genetics_agree_on_direction(
 async def test_mendelian_floor_logs_validation_flag(run_id, trace_id, lens_ctx):
     ctx, provider = lens_ctx
     provider.complete = AsyncMock(return_value=_make_completion(_valid_verdict()))
+    agreeing = assess_direction(
+        "decrease",
+        [
+            DirectionObservation(
+                perturbation="decrease",
+                outcome="benefit",
+                evidence="mendelian",
+                weight=0.9,
+                source="curation",
+                detail="loss of function is protective",
+            )
+        ],
+    )
 
     msg = make_task_msg(
         "genetics_lens",
-        _base_spec(run_id, trace_id, floor_signals=_MENDELIAN_FLOOR),
+        _base_spec(
+            run_id,
+            trace_id,
+            floor_signals=_MENDELIAN_FLOOR,
+            direction_reading=agreeing.model_dump(mode="json"),
+        ),
         run_id,
         trace_id,
     )
@@ -509,6 +524,46 @@ async def test_mendelian_floor_inactive_below_threshold(run_id, trace_id, lens_c
 
     v = result.payload["lens_verdicts"][0]
     assert v.get("validation_flags", []) == []
+
+
+async def test_unparsed_reply_stays_insufficient_despite_mendelian_signals(
+    run_id, trace_id, lens_ctx
+):
+    """The BRCA1 failure: an unparseable genetics reply was rewritten to Support."""
+    ctx, provider = lens_ctx
+    provider.complete = AsyncMock(return_value=_make_completion("not json at all"))
+    agreeing = assess_direction(
+        "decrease",
+        [
+            DirectionObservation(
+                perturbation="decrease",
+                outcome="benefit",
+                evidence="mendelian",
+                weight=0.9,
+                source="curation",
+                detail="loss of function is protective",
+            )
+        ],
+    )
+    msg = make_task_msg(
+        "genetics_lens",
+        _base_spec(
+            run_id,
+            trace_id,
+            floor_signals=_MENDELIAN_FLOOR,
+            direction_reading=agreeing.model_dump(mode="json"),
+        ),
+        run_id,
+        trace_id,
+    )
+    result = await GeneticsLensAgent().run(msg, ctx)
+    v = result.payload["lens_verdicts"][0]
+    assert v["overall_verdict"] == "insufficient_evidence"
+    assert v["model_parse_ok"] is False
+    assert v["axes"] == []
+    assert not any(
+        f["rule_id"] == "mendelian_causality_floor" for f in v.get("validation_flags", [])
+    )
 
 
 # ---------------------------------------------------------------------------

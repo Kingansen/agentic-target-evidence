@@ -271,14 +271,33 @@ def _msg(run_id, trace_id, verdicts, signals, **extra):
     )
 
 
-async def test_score_floored_when_mendelian_grade(run_id, trace_id, exp_ctx):
+async def test_score_not_floored_by_mendelian_grade_alone(run_id, trace_id, exp_ctx):
+    """Mendelian grade without a supporting direction does not lift the score."""
     ctx, provider = exp_ctx
     provider.complete = AsyncMock(return_value=_make_completion(_SAMPLE_RESULTS))
     result = await ExperimentAgent().run(
         _msg(run_id, trace_id, _SAMPLE_VERDICTS, _MENDELIAN_FLOOR_SIGNALS), ctx
     )
     first = result.payload["experiment_results"][0]
-    assert first["score"] == 70
+    assert first["score"] == 68
+    assert first["score_breakdown"]["mendelian_floor_applied"] is False
+
+
+async def test_mendelian_bonus_when_direction_supports(run_id, trace_id, exp_ctx):
+    ctx, provider = exp_ctx
+    provider.complete = AsyncMock(return_value=_make_completion(_SAMPLE_RESULTS))
+    result = await ExperimentAgent().run(
+        _msg(
+            run_id,
+            trace_id,
+            _SAMPLE_VERDICTS,
+            _MENDELIAN_FLOOR_SIGNALS,
+            direction_reading={"verdict": "supports", "against": 0.1, "support": 0.8},
+        ),
+        ctx,
+    )
+    first = result.payload["experiment_results"][0]
+    assert first["score"] == 73  # 68 + the configured bonus of 5
     assert first["score_breakdown"]["mendelian_floor_applied"] is True
 
 
@@ -299,7 +318,14 @@ async def test_floor_not_applied_when_safety_opposes(run_id, trace_id, exp_ctx):
         {"lens": "safety", "overall_verdict": "oppose", "confidence": 0.8, "axes": []},
     ]
     result = await ExperimentAgent().run(
-        _msg(run_id, trace_id, verdicts, _MENDELIAN_FLOOR_SIGNALS), ctx
+        _msg(
+            run_id,
+            trace_id,
+            verdicts,
+            _MENDELIAN_FLOOR_SIGNALS,
+            direction_reading={"verdict": "supports", "against": 0.2},
+        ),
+        ctx,
     )
     first = result.payload["experiment_results"][0]
     assert first["score"] < 70

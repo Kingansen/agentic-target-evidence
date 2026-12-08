@@ -63,7 +63,8 @@ def _faers(relation: str | None) -> Evidence:
     ("relation", "lenses"),
     [
         ("acts_on_target", {"safety", "regulatory", "commercial"}),
-        ("indication", {"regulatory", "commercial"}),
+        # Approved in the disease by another mechanism is not this gene's precedent.
+        ("indication", set()),
         ("other", set()),
         (None, {"safety", "regulatory", "commercial"}),
     ],

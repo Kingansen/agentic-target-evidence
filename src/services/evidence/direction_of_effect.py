@@ -178,6 +178,12 @@ class DirectionReading(BaseModel):
 
     def summary(self) -> str:
         if self.requested == "unknown":
+            if self.verdict == "contradicts":
+                return (
+                    "The requested direction has no defined effect on the target, and the "
+                    f"direction-of-effect evidence determines one (strength {self.against:.2f}); "
+                    "an unspecified request cannot be scored as if it matched."
+                )
             return "The requested direction has no defined effect on the target."
         verb = "reducing" if self.requested == "decrease" else "increasing"
         if self.verdict == "unknown":
@@ -194,7 +200,9 @@ class DirectionReading(BaseModel):
 
     def render(self, max_items: int = 8) -> str:
         """Prompt / report block: the reading and its strongest observations."""
-        if self.requested == "unknown" or not self.observations:
+        # An unspecified request with no determined direction has nothing to show.
+        # A determined direction is shown: it is what makes the suitability cap fire.
+        if not self.observations or (self.requested == "unknown" and self.verdict != "contradicts"):
             return ""
         ranked = sorted(self.observations, key=lambda o: -o.weight)[:max_items]
         lines = [f"Direction of effect (deterministic): {self.summary()}"]
@@ -242,14 +250,57 @@ def _netted_strength(margin: float, votes: float, kind: EvidenceKind) -> float:
     return _KIND_CAP.get(kind, 1.0) * (1.0 - math.exp(-z / _LITERATURE_NOISE_SCALE))
 
 
+def _reading_for_unknown(obs: list[DirectionObservation]) -> DirectionReading:
+    """An unspecified request has no effect the evidence can support.
+
+    The old early return stored verdict ``unknown`` with both strengths at 0, so
+    the suitability cap — which fires only on ``contradicts`` — never saw the
+    evidence. When the observations determine a direction, that is recorded as
+    a contradiction of the unspecified request and ``against`` carries its
+    strength, which is what the cap reads. No observations, or evidence too
+    weak to decide, stays ``unknown`` (there is nothing to cap on).
+    """
+    if not obs:
+        return DirectionReading(
+            requested="unknown", verdict="unknown", support=0, against=0, observations=obs
+        )
+    lowering = assess_direction("decrease", obs)
+    raising = assess_direction("increase", obs)
+    if lowering.verdict == "supports" and raising.verdict != "supports":
+        return DirectionReading(
+            requested="unknown",
+            verdict="contradicts",
+            support=lowering.against,
+            against=lowering.support,
+            observations=obs,
+        )
+    if raising.verdict == "supports" and lowering.verdict != "supports":
+        return DirectionReading(
+            requested="unknown",
+            verdict="contradicts",
+            support=raising.against,
+            against=raising.support,
+            observations=obs,
+        )
+    if lowering.verdict == "conflicting" or raising.verdict == "conflicting":
+        return DirectionReading(
+            requested="unknown",
+            verdict="conflicting",
+            support=max(lowering.support, raising.support),
+            against=max(lowering.against, raising.against),
+            observations=obs,
+        )
+    return DirectionReading(
+        requested="unknown", verdict="unknown", support=0, against=0, observations=obs
+    )
+
+
 def assess_direction(
     requested: Effect, observations: Iterable[DirectionObservation]
 ) -> DirectionReading:
     obs = list(observations)
     if requested == "unknown":
-        return DirectionReading(
-            requested=requested, verdict="unknown", support=0, against=0, observations=obs
-        )
+        return _reading_for_unknown(obs)
     for_obs = [o for o in obs if o.favours == requested]
     against_obs = [o for o in obs if o.favours != requested]
     net_for = net_against = 0.0

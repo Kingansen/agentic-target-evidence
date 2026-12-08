@@ -17,6 +17,7 @@ from core.telemetry.langfuse import span
 from mcp_servers.uspto.tools import PatentRecord, search_patents
 from schemas.evidence import DataClass, Direction, Evidence, EvidenceType
 from services._common import make_provenance
+from services.evidence.evidence_role import classify_evidence_role
 
 _SERVICE = "services/retrieval/patent"
 
@@ -78,6 +79,9 @@ async def fetch_patents(
                 classification=DataClass.NON_SENSITIVE,
                 provenance=prov,
                 direction=direction_enum,
+                evidence_role=classify_evidence_role(
+                    gene=gene, text=f"{r.title}\n{r.abstract or ''}"
+                ),
                 extra={
                     "title": r.title,
                     "abstract": r.abstract,

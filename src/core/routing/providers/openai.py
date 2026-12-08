@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Any
 
 import openai as openai_sdk
 
@@ -64,11 +65,23 @@ class OpenAIProvider:
 
             t0 = time.monotonic()
             reasoning = model.startswith(_REASONING_MODEL_PREFIXES)
+            extra: dict[str, Any] = {}
+            if req.response_schema:
+                # json_schema mode where the API accepts it; the reply is still
+                # validated by the lens parser, which falls back if it does not.
+                extra["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "lens_verdict",
+                        "schema": req.response_schema,
+                    },
+                }
             response = await self._client.chat.completions.create(
                 model=model,
                 messages=messages,  # type: ignore[arg-type]
                 max_completion_tokens=req.max_tokens,
                 temperature=openai_sdk.omit if reasoning else req.temperature,
+                **extra,
             )
             latency_ms = (time.monotonic() - t0) * 1000
 

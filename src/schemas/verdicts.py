@@ -100,6 +100,11 @@ class LensVerdict(BaseModel):
     overall_verdict: Literal["support", "oppose", "neutral", "insufficient_evidence"] = (
         "insufficient_evidence"
     )
+    # False when the model reply could not be parsed and the verdict is the
+    # insufficient-evidence fallback. Rules may annotate a parsed verdict; they
+    # must not turn an unparsed one into support. Default True so a verdict
+    # cached before the field still loads as a real model reply.
+    model_parse_ok: bool = True
     # The verdict the lens model wrote, kept when a deterministic rule replaced it: the
     # rationale and narrative are the model's reading of that verdict, not of the final one.
     model_verdict: Literal["support", "oppose", "neutral", "insufficient_evidence"] | None = None

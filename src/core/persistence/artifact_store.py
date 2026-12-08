@@ -54,6 +54,22 @@ def _safe_direction(direction: str | None) -> str:
     return (direction or "unspecified").replace("/", "_")
 
 
+def unique_report_dir(
+    report_root: Path,
+    gene: str,
+    disease_id: str,
+    direction: str | None,
+    run_id: str,
+) -> Path:
+    """``report_root/<gene>/<disease>/<direction>/<run_id>``.
+
+    The run id is the last segment so a second run of the same gene, disease and
+    direction writes a new directory. The previous report stays where it was.
+    """
+    segment = (run_id or "run").replace("/", "_")
+    return report_root / gene / _safe_id(disease_id) / _safe_direction(direction) / segment
+
+
 def archive_raw(
     gene: str,
     disease_id: str,

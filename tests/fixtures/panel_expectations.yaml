@@ -178,3 +178,31 @@ held_out:
     direction: inhibit
     expected: GO  # approved despite common essentiality
     bands: [PROCEED, PROCEED WITH CAUTION]
+  # BRCA1/PARP: four hypotheses that must not collapse into one verdict.
+  # Scored by scripts/score_panel.py after an all_local run (--section held_out).
+  # The offline regression is tests/agents/regression/test_brca1_hypotheses.py.
+  - gene: BRCA1
+    disease: breast cancer
+    direction: inhibit
+    hypothesis_type: direct_target
+    expected: NO-GO  # tumour suppressor; inhibiting it repeats the lesion. PARP drugs are not BRCA1 precedent.
+    bands: [DEPRIORITISE]
+  - gene: BRCA1
+    disease: breast cancer
+    direction: restore
+    hypothesis_type: direct_target
+    expected: UNCERTAIN  # direction matches the genetics; no drug restores BRCA1
+    bands: [PROCEED WITH CAUTION, INVESTIGATE FURTHER, DEPRIORITISE]
+  - gene: PARP1
+    disease: breast cancer
+    direction: inhibit
+    hypothesis_type: synthetic_lethal_partner
+    context_gene: BRCA1
+    expected: GO  # olaparib/talazoparib act on PARP in BRCA-deficient cancer
+    bands: [PROCEED, PROCEED WITH CAUTION]
+  - gene: BRCA1
+    disease: breast cancer
+    direction: restore
+    hypothesis_type: predictive_biomarker
+    expected: NOT-SCORED  # patient selection, not a target-suitability score
+    bands: [NOT_SCORED]

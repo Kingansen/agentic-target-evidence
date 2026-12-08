@@ -139,7 +139,12 @@ def review_gaps(facts: dict[str, Any]) -> list[dict[str, Any]]:
         if lens is None:
             missing.append(f"{name} lens failed to produce a verdict")
             continue
-        if lens.get("verdict") == "insufficient_evidence":
+        if lens.get("parse_ok") is False:
+            # A rule must not have turned an unparsed reply into a healthy lens.
+            missing.append(
+                f"{name} lens: model reply was not parsed; fell back to insufficient evidence"
+            )
+        elif lens.get("verdict") == "insufficient_evidence":
             missing.append(f"{name} lens: insufficient evidence")
         else:
             usable += 1
