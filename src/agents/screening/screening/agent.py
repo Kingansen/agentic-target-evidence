@@ -30,6 +30,7 @@ criteria reach the screener.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import uuid
@@ -490,8 +491,14 @@ class ScreeningAgent(BaseAgent):
         verdict_by_id: dict[uuid.UUID, dict[str, Any]] = {}
         input_budget = _input_budget(provider)
         batches = pack_batches(evidences, to_xml, input_budget, _SCREEN_BATCH, _chars_per_token())
-        for batch_index, batch in enumerate(batches):
-            verdicts = await _screen(batch, batch_index)
+        _sem = asyncio.Semaphore(int(os.environ.get("SCREEN_CONCURRENCY", "6")))
+
+        async def _screen_bounded(batch: list[Evidence], batch_index: int) -> list[dict[str, Any]]:
+            async with _sem:
+                return await _screen(batch, batch_index)
+
+        _results = await asyncio.gather(*(_screen_bounded(b, i) for i, b in enumerate(batches)))
+        for batch, verdicts in zip(batches, _results, strict=True):
             verdict_by_id.update((ev.evidence_id, v) for ev, v in zip(batch, verdicts, strict=True))
 
         # One retry, in smaller batches, for items the LLM left without a verdict.
@@ -499,8 +506,10 @@ class ScreeningAgent(BaseAgent):
         retry_batches = pack_batches(
             unresolved, to_xml, input_budget, _RETRY_BATCH, _chars_per_token()
         )
-        for retry_index, batch in enumerate(retry_batches, start=len(batches)):
-            verdicts = await _screen(batch, retry_index)
+        _retry_results = await asyncio.gather(
+            *(_screen_bounded(b, i) for i, b in enumerate(retry_batches, start=len(batches)))
+        )
+        for batch, verdicts in zip(retry_batches, _retry_results, strict=True):
             for ev, v in zip(batch, verdicts, strict=True):
                 if not is_no_verdict(v):
                     verdict_by_id[ev.evidence_id] = v

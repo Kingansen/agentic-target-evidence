@@ -12,46 +12,46 @@ policy: custom         # hybrid | all_local | custom
 default_provider: bedrock
 
 # Per-policy agent model assignments.
-# Format: "provider/model"  e.g. "ollama/qwen2.5:14b"
+# Format: "provider/model"  e.g. "ollama/qwen3.5:9b-q4_K_M"
 # The active block is agent_models[policy]. Agents not listed fall back to rules below.
 # SENSITIVE data always routes to ollama regardless of this map.
 agent_models:
   all_local:
     # Planner + control
-    planner:              "ollama/qwen2.5:14b"
+    planner:              "ollama/qwen3.5:9b-q4_K_M"
     # Screening + extraction (cheap tasks)
-    screening:            "ollama/qwen2.5:14b"
-    knowledge_extraction: "ollama/qwen2.5:14b"
-    claim_extraction:     "ollama/qwen2.5:14b"
+    screening:            "ollama/qwen3.5:9b-q4_K_M"
+    knowledge_extraction: "ollama/qwen3.5:9b-q4_K_M"
+    claim_extraction:     "ollama/qwen3.5:9b-q4_K_M"
     # Interpretation lenses
-    genetics_lens:        "ollama/qwen2.5:14b"
-    biology_lens:         "ollama/qwen2.5:14b"
-    safety_lens:          "ollama/qwen2.5:14b"
-    clinical_lens:        "ollama/qwen2.5:14b"
-    commercial_lens:      "ollama/qwen2.5:14b"
-    regulatory_lens:      "ollama/qwen2.5:14b"
-    source_quality:       "ollama/qwen2.5:14b"
+    genetics_lens:        "ollama/qwen3.5:9b-q4_K_M"
+    biology_lens:         "ollama/qwen3.5:9b-q4_K_M"
+    safety_lens:          "ollama/qwen3.5:9b-q4_K_M"
+    clinical_lens:        "ollama/qwen3.5:9b-q4_K_M"
+    commercial_lens:      "ollama/qwen3.5:9b-q4_K_M"
+    regulatory_lens:      "ollama/qwen3.5:9b-q4_K_M"
+    source_quality:       "ollama/qwen3.5:9b-q4_K_M"
     # Post-lens reasoning
-    experiment:           "ollama/qwen2.5:14b"
-    critic:               "ollama/qwen2.5:14b"
-    critic_verdict_qa:    "ollama/qwen2.5:14b"
-    report:               "ollama/qwen2.5:14b"
+    experiment:           "ollama/qwen3.5:9b-q4_K_M"
+    critic:               "ollama/qwen3.5:9b-q4_K_M"
+    critic_verdict_qa:    "ollama/qwen3.5:9b-q4_K_M"
+    report:               "ollama/qwen3.5:9b-q4_K_M"
 
   hybrid:
     # Planner + control
     planner:              "anthropic/claude-sonnet-4-6"
     # Screening + extraction — cheap; keep local to avoid data egress
-    screening:            "ollama/qwen2.5:14b"
-    knowledge_extraction: "ollama/qwen2.5:14b"
-    claim_extraction:     "ollama/qwen2.5:14b"
+    screening:            "ollama/qwen3.5:9b-q4_K_M"
+    knowledge_extraction: "ollama/qwen3.5:9b-q4_K_M"
+    claim_extraction:     "ollama/qwen3.5:9b-q4_K_M"
     # Interpretation lenses — genetics/biology/safety/clinical need strong reasoning
     genetics_lens:        "anthropic/claude-sonnet-4-6"
     biology_lens:         "anthropic/claude-sonnet-4-6"
     safety_lens:          "anthropic/claude-sonnet-4-6"
     clinical_lens:        "anthropic/claude-sonnet-4-6"
-    commercial_lens:      "ollama/qwen2.5:14b"   # patent landscape = retrieval-heavy
+    commercial_lens:      "ollama/qwen3.5:9b-q4_K_M"   # patent landscape = retrieval-heavy
     regulatory_lens:      "anthropic/claude-sonnet-4-6"
-    source_quality:       "ollama/qwen2.5:14b"   # journal-tier scoring = cheap
+    source_quality:       "ollama/qwen3.5:9b-q4_K_M"   # journal-tier scoring = cheap
     # Post-lens reasoning — experiment + verdict-QA benefit from strongest model
     experiment:           "anthropic/claude-sonnet-4-6"
     critic:               "anthropic/claude-opus-4-8"
@@ -60,24 +60,24 @@ agent_models:
 
   custom:
     # Planner + control
-    planner:              "openai/gpt-4.1"
+    planner:              "google/gemini-3-flash-preview"
     # Screening + extraction (cheap tasks)
-    screening:            "openai/gpt-4.1"
-    knowledge_extraction: "openai/gpt-4.1"
-    claim_extraction:     "openai/gpt-4.1"
+    screening:            "google/gemini-3-flash-preview"
+    knowledge_extraction: "google/gemini-3-flash-preview"
+    claim_extraction:     "google/gemini-3-flash-preview"
     # Interpretation lenses
-    genetics_lens:        "openai/gpt-4.1"
-    biology_lens:         "openai/gpt-4.1"
-    safety_lens:          "openai/gpt-4.1"
-    clinical_lens:        "openai/gpt-4.1"
-    commercial_lens:      "openai/gpt-4.1"
-    regulatory_lens:      "openai/gpt-4.1"
-    source_quality:       "ollama/qwen2.5:14b"
+    genetics_lens:        "google/gemini-3-flash-preview"
+    biology_lens:         "google/gemini-3-flash-preview"
+    safety_lens:          "google/gemini-3-flash-preview"
+    clinical_lens:        "google/gemini-3-flash-preview"
+    commercial_lens:      "google/gemini-3-flash-preview"
+    regulatory_lens:      "google/gemini-3-flash-preview"
+    source_quality:       "ollama/qwen3.5:9b-q4_K_M"
     # Post-lens reasoning
-    experiment:           "openai/gpt-4.1"
-    critic:               "openai/gpt-4.1"
-    critic_verdict_qa:    "openai/gpt-4.1"
-    report:               "openai/gpt-4.1"
+    experiment:           "google/gemini-3-flash-preview"
+    critic:               "google/gemini-3-flash-preview"
+    critic_verdict_qa:    "google/gemini-3-flash-preview"
+    report:               "google/gemini-3-flash-preview"
 
 rules:
   # Fallback rules used when an agent is not listed in agent_models[policy].
@@ -96,7 +96,7 @@ rules:
 
 providers:
   ollama:
-    model: "qwen2.5:14b"
+    model: "qwen3.5:9b-q4_K_M"
     embed_model: "nomic-embed-text:latest"
     base_url: "${OLLAMA_BASE_URL}"           # resolved from env at load time
     num_ctx: 32768                           # explicit context window (qwen2.5 native is 256k)

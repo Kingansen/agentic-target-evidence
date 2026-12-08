@@ -241,3 +241,7 @@ data/gbd/
 
 # Internal-only docs — not for public distribution
 docs/internal/
+
+# Secret backups and OS cruft (added by Elena)
+.env.backup*
+.DS_Store

@@ -53,9 +53,13 @@ def _cloud_providers(cfgs: dict[str, ProviderConfig]) -> dict[str, ModelProvider
         providers["openai"] = OpenAIProvider(api_key=key)
 
     google = cfgs.get("google", empty)
-    if key := _resolved(google.api_key):
+    google_key = _resolved(google.api_key)
+    use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in (
+        "1", "true", "yes",
+    ) and bool(os.environ.get("GOOGLE_CLOUD_PROJECT"))
+    if google_key or use_vertex:
         providers["google"] = GoogleProvider(
-            api_key=key, model=_resolved(google.model) or "gemini-2.5-pro"
+            api_key=google_key, model=_resolved(google.model) or "gemini-2.5-pro"
         )
 
     bedrock = cfgs.get("bedrock", empty)

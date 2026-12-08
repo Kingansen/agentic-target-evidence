@@ -7,6 +7,8 @@ import json
 import time
 from typing import Any, cast
 
+import os
+
 from google import genai
 from google.genai import types as genai_types
 
@@ -36,9 +38,16 @@ def _to_gemini_contents(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 class GoogleProvider:
     name = "google"
 
-    def __init__(self, *, api_key: str, model: str = "gemini-2.5-pro") -> None:
+    def __init__(self, *, api_key: str = "", model: str = "gemini-2.5-pro") -> None:
         self._model = model
-        self._client = genai.Client(api_key=api_key)
+        if os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes"):
+            self._client = genai.Client(
+                vertexai=True,
+                project=os.environ["GOOGLE_CLOUD_PROJECT"],
+                location=os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
+            )
+        else:
+            self._client = genai.Client(api_key=api_key)
 
     def supports(self, classification: DataClass) -> bool:
         return classification == DataClass.NON_SENSITIVE
@@ -49,10 +58,21 @@ class GoogleProvider:
 
         model = req.model_override or self._model
         contents = _to_gemini_contents(req.messages)
+        _low = {t.strip() for t in os.getenv(
+            "GOOGLE_LOW_THINK_TASKS",
+            "screening,knowledge_extraction,claim_extraction,source_quality").split(",")}
+        _cap, _tc = req.max_tokens, None
+        if (req.task or "") in _low and os.getenv("GOOGLE_THINKING_LEVEL"):
+            _tc = genai_types.ThinkingConfig(thinking_level=os.environ["GOOGLE_THINKING_LEVEL"])
+        elif (req.task or "") in _low and os.getenv("GOOGLE_THINKING_BUDGET"):
+            _tc = genai_types.ThinkingConfig(thinking_budget=int(os.environ["GOOGLE_THINKING_BUDGET"]))
+        elif _cap:
+            _cap += int(os.getenv("GOOGLE_THINKING_HEADROOM", "4096"))
         config = genai_types.GenerateContentConfig(
             system_instruction=req.system,
-            max_output_tokens=req.max_tokens,
+            max_output_tokens=_cap,
             temperature=req.temperature,
+            thinking_config=_tc,
         )
 
         tracer = get_tracer()
